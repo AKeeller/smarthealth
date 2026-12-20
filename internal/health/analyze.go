@@ -11,7 +11,10 @@ import (
 func Analyze(in smartctl.Result, p Policy) Report {
 	o := in.Data
 	dev := o.Child("device")
-	r := Report{Device: in.Device.Path, DeviceType: cmp.Or(in.Device.Type, dev.Text("type")), Protocol: dev.Text("protocol"), Model: cmp.Or(o.Text("model_name"), o.Text("scsi_model_name"), o.Text("scsi_product")), Exit: in.Exit, Health: Good, Diagnostics: Complete}
+	r := Report{
+		Device: in.Device.Path, DeviceType: cmp.Or(in.Device.Type, dev.Text("type")),
+		Protocol: dev.Text("protocol"), Model: cmp.Or(o.Text("model_name"), o.Text("scsi_model_name"), o.Text("scsi_product")),
+		Exit: in.Exit, Health: Good, Diagnostics: Complete, Recommendations: []string{}}
 	if n, ok := o.Child("user_capacity").Int("bytes"); ok && n > 0 {
 		r.Capacity = &n
 	}
@@ -71,7 +74,7 @@ func Analyze(in smartctl.Result, p Policy) Report {
 			r.missing("coverage", "Core diagnostics", "Insufficient SMART measurements")
 		}
 	}
-	if !core || r.Passed == nil || disabled || in.Err != nil {
+	if !core || r.Temperature == nil || r.Passed == nil || disabled || in.Err != nil {
 		if r.Health == Good {
 			r.Health = Unknown
 		}
@@ -87,7 +90,7 @@ func Analyze(in smartctl.Result, p Policy) Report {
 	if slices.Contains(r.Recommendations, backup) {
 		r.Recommendations = append([]string{backup}, slices.DeleteFunc(r.Recommendations, func(s string) bool { return s == backup || s == manual })...)
 	}
-	if len(r.Recommendations) == 0 && r.Health == Good {
+	if len(r.Recommendations) == 0 && r.Health == Good && !slices.ContainsFunc(r.Attributes, Attribute.Problem) {
 		r.advise("No immediate intervention indicated by available SMART data.")
 	}
 	return r

@@ -30,6 +30,10 @@ func (r *Report) criticalBits(n int64) {
 func (r *Report) nvme(o smartctl.Object, p Policy) bool {
 	log := o.Child("nvme_smart_health_information_log")
 	mask, ok := log.Int("critical_warning")
+	if ok && (mask < 0 || mask > 255) {
+		r.missing("mask_invalid", "Warning mask", "Invalid log value")
+		ok = false
+	}
 	if alt, found := o.Child("smart_status").Child("nvme").Int("value"); found && alt >= 0 && alt <= 255 {
 		if !ok {
 			mask, ok = alt, true
@@ -38,7 +42,7 @@ func (r *Report) nvme(o smartctl.Object, p Policy) bool {
 			mask |= alt
 		}
 	}
-	if !ok || mask < 0 || mask > 255 {
+	if !ok {
 		r.missing("critical_warning", "Critical warning", "Warning mask unavailable")
 		ok = false
 	} else {
@@ -95,7 +99,7 @@ func (r *Report) nvme(o smartctl.Object, p Policy) bool {
 		raw, _ := log[c.id].(json.Number)
 		n, valid := new(big.Int).SetString(raw.String(), 10)
 		if !valid || n.Sign() < 0 || n.BitLen() > 128 {
-			if c.id == "media_errors" || log[c.id] != nil {
+			if c.id == "media_errors" || log[c.id] != nil || c.id == "unsafe_shutdowns" || c.id == "num_err_log_entries" {
 				r.missing(c.id, c.name, "Missing or invalid counter")
 			}
 			continue

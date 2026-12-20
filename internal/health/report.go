@@ -26,7 +26,12 @@ type Policy struct {
 	DiskWarning, DiskCritical, NVMeWarning, NVMeCritical int64
 }
 
-func DefaultPolicy() Policy { return Policy{50, 80, 100, 50, 60, 70, 85} }
+func DefaultPolicy() Policy {
+	return Policy{
+		Moderate: 50, High: 80, Consumed: 100,
+		DiskWarning: 50, DiskCritical: 60, NVMeWarning: 70, NVMeCritical: 85,
+	}
+}
 
 type Attribute struct {
 	ID             string `json:"id"`
@@ -36,6 +41,7 @@ type Attribute struct {
 	Unit           string `json:"unit,omitempty"`
 	Status         string `json:"status"`
 	Interpretation string `json:"interpretation"`
+	Advisory       bool   `json:"advisory,omitempty"`
 	Detail         bool   `json:"-"`
 }
 type Report struct {
@@ -62,15 +68,17 @@ func (r *Report) advise(s string) {
 	}
 }
 func (r *Report) add(id, name, category string, value any, unit, status, msg string) {
-	r.Attributes = append(r.Attributes, Attribute{id, name, category, value, unit, status, msg, false})
+	r.Attributes = append(r.Attributes, Attribute{
+		ID: id, Name: name, Category: category, Value: value, Unit: unit, Status: status, Interpretation: msg,
+	})
 	if status == Critical || (status == Warning && r.Health != Critical) {
 		r.Health = status
 	}
 }
 func (r *Report) advisory(id, name, category string, value any, unit, msg string) {
-	previous := r.Health
-	r.add(id, name, category, value, unit, Warning, msg)
-	r.Health = previous
+	r.Attributes = append(r.Attributes, Attribute{
+		ID: id, Name: name, Category: category, Value: value, Unit: unit, Status: Warning, Interpretation: msg, Advisory: true,
+	})
 }
 func (r *Report) missing(id, name, msg string) {
 	r.Diagnostics = Partial
@@ -158,11 +166,10 @@ func (r *Report) thermal(o smartctl.Object, p Policy) {
 	if n, ok := bounds.Int("critical"); ok && n > 0 {
 		crit, cs = n, "device"
 	}
-	if crit <= warn && cs == "advisory" {
-		crit = 201
-	}
+	// A fallback critical temperature must not preempt a higher device warning.
+	criticalApplies := cs == "device" || crit > warn
 	status, msg := Good, fmt.Sprintf("Below %s limit (%d°C)", ws, warn)
-	if current >= crit {
+	if criticalApplies && current >= crit {
 		status, msg = Critical, fmt.Sprintf("At or above %s critical limit (%d°C)", cs, crit)
 	} else if current >= warn {
 		status, msg = Warning, fmt.Sprintf("At or above %s warning limit (%d°C)", ws, warn)

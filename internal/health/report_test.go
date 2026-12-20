@@ -166,3 +166,19 @@ func TestATANormalizedThreshold(t *testing.T) {
 		t.Fatal(r)
 	}
 }
+
+func TestMissingAndFailed(t *testing.T) {
+	for _, name := range []string{"hdd", "nvme", "sas", "ssd"} {
+		o := fixture(t, name)
+		delete(o, "temperature")
+		delete(o.Child("nvme_smart_health_information_log"), "temperature")
+		r := Analyze(smartctl.Result{Data: o}, DefaultPolicy())
+		if r.Health != Unknown || r.Code() != 3 || r.Temperature != nil {
+			t.Fatal(name, r)
+		}
+		o.Child("smart_status")["passed"] = false
+		if got := Analyze(smartctl.Result{Data: o}, DefaultPolicy()); got.Code() != 2 {
+			t.Fatal(got)
+		}
+	}
+}
