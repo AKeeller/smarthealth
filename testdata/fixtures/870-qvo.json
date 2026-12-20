@@ -1,0 +1,12 @@
+{
+  "device": {"protocol": "ATA"},
+  "model_name": "Samsung SSD 870 QVO 8TB",
+  "rotation_rate": 0,
+  "logical_block_size": 512,
+  "smart_status": {"passed": true},
+  "temperature": {"current": 28},
+  "ata_smart_attributes": {"table": [
+    {"id": 5, "name": "Reallocated_Sector_Ct", "raw": {"value": 0}},
+    {"id": 241, "name": "Total_LBAs_Written", "raw": {"value": 395142164316, "string": "395142164316"}}
+  ]}
+}

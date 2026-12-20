@@ -182,3 +182,32 @@ func TestMissingAndFailed(t *testing.T) {
 		}
 	}
 }
+
+func TestSamsungQVO(t *testing.T) {
+	o := fixture(t, "870-qvo")
+	r := Analyze(smartctl.Result{Data: o}, DefaultPolicy())
+	if a := get(t, r, "data_written"); a.Unit != "bytes" || a.Value != int64(202312788129792) || !get(t, r, "ata_241").Detail {
+		t.Fatal(r)
+	}
+	for _, a := range r.Attributes {
+		if a.ID == "data_read" {
+			t.Fatal("invented reads")
+		}
+	}
+	for _, change := range []func(smartctl.Object){
+		func(o smartctl.Object) { o["model_name"] = "Other SSD" },
+		func(o smartctl.Object) { o["logical_block_size"] = json.Number("4096") },
+		func(o smartctl.Object) {
+			o.Child("ata_smart_attributes").Rows("table")[1].Child("raw")["string"] = "packed"
+		},
+	} {
+		o := fixture(t, "870-qvo")
+		change(o)
+		r := Analyze(smartctl.Result{Data: o}, DefaultPolicy())
+		for _, a := range r.Attributes {
+			if a.ID == "data_written" || a.ID == "ata_241" && a.Detail {
+				t.Fatal(r)
+			}
+		}
+	}
+}

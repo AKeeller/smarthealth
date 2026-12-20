@@ -16,6 +16,9 @@ timestamps, command lines and detailed error records.
 The rtl9210b sample uses selected anonymous measurements from the
 [Realtek USB NVMe report in issue 279](https://github.com/prometheus-community/smartctl_exporter/issues/279).
 
+The 870-qvo fixture reconstructs selected values from a user-provided
+smartctl 7.4 text report without device identifiers.
+
 All remaining JSON files are synthetic scenarios. They isolate SMART PASSED
 with failing media, high SSD wear, ATA raw-value ambiguity, incomplete NVMe
 logs, unavailable SMART, SATA translation with an aborted test and exit 64,

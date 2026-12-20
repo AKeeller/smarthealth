@@ -2,10 +2,10 @@ package health
 
 import (
 	"fmt"
-
-	"smarthealth/internal/smartctl"
 	"strconv"
 	"strings"
+
+	"smarthealth/internal/smartctl"
 )
 
 type ataCounter struct {
@@ -28,6 +28,8 @@ func (r *Report) ata(o smartctl.Object, p Policy) bool {
 	rpm, known := o.Int("rotation_rate")
 	hdd, ssd := known && rpm > 0, known && rpm == 0
 	var reallocated, pending, offline bool
+	sectorSize, _ := o.Int("logical_block_size")
+	qvo := ssd && strings.HasPrefix(r.Model, "Samsung SSD 870 QVO ") && sectorSize == 512
 	for _, a := range o.Child("ata_smart_attributes").Rows("table") {
 		id, valid := a.Int("id")
 		name := a.Text("name")
@@ -103,7 +105,14 @@ func (r *Report) ata(o smartctl.Object, p Policy) bool {
 				r.add(key, "Command timeout", "communication", n, "", Good, "No timeouts recorded")
 			}
 		case id == 241 && name == "Total_LBAs_Written", id == 242 && name == "Total_LBAs_Read":
-			r.add(key, label, "usage", n, "", Info, "Lifetime counter; vendor unit unverified")
+			// Samsung attribute 241 counts 512-byte host writes on the 870 QVO.
+			if qvo && id == 241 && simple && n < 1<<48 {
+				r.add("data_written", "Data written", "usage", n*512, "bytes", Info, "Lifetime host writes")
+				r.add(key, label, "usage", n, "", Info, "512 bytes per LBA")
+				r.detail()
+			} else {
+				r.add(key, label, "usage", n, "", Info, "Lifetime counter; vendor unit unverified")
+			}
 		case id == 9 && name == "Power_On_Hours" && simple && o.Child("power_on_time")["hours"] == nil:
 			r.add("power_on_hours", "Power-on hours", "usage", n, "h", Info, "Lifetime operation")
 		case id == 12 && name == "Power_Cycle_Count" && simple && o["power_cycle_count"] == nil:

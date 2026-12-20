@@ -116,8 +116,11 @@ local policy. They do not extrapolate fleet statistics to an individual drive.
   A nonzero packed raw timeout value gets an advisory without claiming an
   exact event count. Other composite encodings are left uninterpreted.
 * Power-on hours (9) and cycles (12) prefer structured top-level readings.
-  Lifetime LBA fields (241/242) retain vendor units. Even a known sector size
-  cannot establish the unit of a proprietary counter.
+  Lifetime LBA fields (241/242) retain vendor units by default. On an 870 QVO
+  SSD reporting 512-byte logical sectors, a simple Total_LBAs_Written (241)
+  uses [Samsung’s 512-byte conversion](https://download.semiconductor.samsung.com/resources/others/SSD_Application_Note_SMART_final.pdf).
+  This is a model-specific application of Samsung’s guidance. The raw count
+  remains available with `--all` and JSON. Writes cannot establish reads.
 * [Kingston MKP-306.2, attribute 231](https://media.kingston.com/support/downloads/MKP_306_SMART_attribute.pdf)
   defines a normalized life index influenced by both spare blocks and wear.
   On database-recognized SKC100S3 and SKC300S37A SSDs with SSD_Life_Left,
