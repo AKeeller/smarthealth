@@ -161,7 +161,7 @@ func (r *Report) thermal(o smartctl.Object, p Policy) {
 	if crit <= warn && cs == "advisory" {
 		crit = 201
 	}
-	status, msg := Good, fmt.Sprintf("Below %s warning limit (%d°C)", ws, warn)
+	status, msg := Good, fmt.Sprintf("Below %s limit (%d°C)", ws, warn)
 	if current >= crit {
 		status, msg = Critical, fmt.Sprintf("At or above %s critical limit (%d°C)", cs, crit)
 	} else if current >= warn {

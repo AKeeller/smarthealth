@@ -1,0 +1,234 @@
+// Package render formats interpreted reports without changing assessments.
+package render
+
+import (
+	"fmt"
+	"io"
+	"smarthealth/internal/health"
+	"strconv"
+	"strings"
+	"unicode"
+)
+
+type Terminal struct {
+	Out                           io.Writer
+	Width                         int
+	Color, All, Warnings, Summary bool
+}
+
+func (t Terminal) paint(s string) string {
+	if t.Color {
+		if code := map[string]string{"GOOD": "32", "WARNING": "33", "CRITICAL": "1;31", "INFO": "36", "UNKNOWN": "90"}[s]; code != "" {
+			return "\033[" + code + "m" + s + "\033[0m"
+		}
+	}
+	return s
+}
+
+func clean(s string) string {
+	return strings.Map(func(r rune) rune {
+		if !unicode.IsPrint(r) {
+			return ' '
+		}
+		// Keep externally supplied text within a predictable cell budget.
+		if r > 127 && !strings.ContainsRune("°—·•█░─", r) {
+			return '?'
+		}
+		return r
+	}, s)
+}
+func wrap(s string, width int) []string {
+	var lines []string
+	var line []rune
+	for _, word := range strings.Fields(clean(s)) {
+		w := []rune(word)
+		if len(line) > 0 && len(line)+1+len(w) > width {
+			lines = append(lines, string(line))
+			line = nil
+		}
+		for len(w) > width {
+			lines = append(lines, string(w[:width]))
+			w = w[width:]
+		}
+		if len(line) > 0 {
+			line = append(line, ' ')
+		}
+		line = append(line, w...)
+	}
+	return append(lines, string(line))
+}
+func (t Terminal) line(s string) {
+	for _, l := range wrap(s, t.Width) {
+		fmt.Fprintln(t.Out, t.paint(l))
+	}
+}
+
+// Wrap before coloring, so escape sequences never affect alignment.
+func (t Terminal) row(widths []int, cells ...string) {
+	cols := make([][]string, len(cells))
+	height := 1
+	for i, s := range cells {
+		cols[i] = wrap(s, widths[i])
+		height = max(height, len(cols[i]))
+	}
+	for j := range height {
+		var parts []string
+		for i, col := range cols {
+			s := ""
+			if j < len(col) {
+				s = col[j]
+			}
+			parts = append(parts, t.paint(s)+strings.Repeat(" ", widths[i]-len([]rune(s))))
+		}
+		fmt.Fprintln(t.Out, strings.TrimRight(strings.Join(parts, "  "), " "))
+	}
+}
+func bytes(n float64) string {
+	for _, u := range []string{"B", "kB", "MB", "GB", "TB", "PB", "EB", "ZB", "YB"} {
+		if n < 1000 || u == "YB" {
+			return fmt.Sprintf("%.1f %s", n, u)
+		}
+		n /= 1000
+	}
+	return ""
+}
+func value(a health.Attribute) string {
+	if a.Value == nil {
+		return "—"
+	}
+	s := fmt.Sprint(a.Value)
+	n, err := strconv.ParseFloat(s, 64)
+	if err != nil {
+		return s
+	}
+	switch a.Unit {
+	case "bytes":
+		return bytes(n)
+	case "mask":
+		return fmt.Sprintf("0x%02X", int(n))
+	case "min":
+		if n >= 60 {
+			return fmt.Sprintf("%.1f h", n/60)
+		}
+		return s + " min"
+	case "%", "°C":
+		return s + a.Unit
+	}
+	for i := len(s) - 3; i > 0; i -= 3 {
+		s = s[:i] + "," + s[i:]
+	}
+	if a.Unit == "h" {
+		return s + " h"
+	}
+	return s
+}
+func metrics(r health.Report) (capacity, temp, wear string) {
+	capacity, temp, wear = "—", "—", "—"
+	if r.Capacity != nil {
+		capacity = bytes(float64(*r.Capacity))
+	}
+	if r.Temperature != nil {
+		temp = fmt.Sprintf("%d°C", *r.Temperature)
+	}
+	if r.Remaining != nil {
+		wear = fmt.Sprintf("%d%%", *r.Remaining)
+	}
+	return
+}
+func (t Terminal) Print(reports []health.Report) {
+	if t.Width <= 0 {
+		t.Width = 100
+	}
+	t.Width = min(t.Width, 120)
+	compact := t.Width < 72
+	widths := []int{12, t.Width - 55, 9, 6, 6, 8, 2}
+	if t.Summary && !compact {
+		t.row(widths, "DEVICE", "MODEL", "CAPACITY", "TEMP", "LEFT", "HEALTH", "DX")
+	}
+	for i, r := range reports {
+		if i > 0 && (!t.Summary || compact) {
+			fmt.Fprintln(t.Out)
+		}
+		cap, temp, wear := metrics(r)
+		if t.Summary && !compact {
+			dx := "OK"
+			if r.Diagnostics != health.Complete {
+				dx = "?"
+			}
+			t.row(widths, r.Device, r.Model, cap, temp, wear, r.Health, dx)
+			continue
+		}
+		title := r.Device
+		if r.Model != "" {
+			title += " · " + r.Model
+		}
+		if r.Capacity != nil {
+			title += " · " + cap
+		}
+		t.line(title)
+		if !t.Summary {
+			fmt.Fprintln(t.Out, strings.Repeat("─", t.Width))
+		}
+		if t.Width >= 24 {
+			w := []int{11, t.Width - 13}
+			t.row(w, "Health", r.Health)
+			t.row(w, "Diagnostics", r.Diagnostics)
+			if r.Temperature != nil {
+				t.row(w, "Temperature", temp)
+			}
+			if r.Remaining != nil {
+				if t.Width >= 40 {
+					n := int(*r.Remaining) / 5
+					wear += " " + strings.Repeat("█", n) + strings.Repeat("░", 20-n)
+				}
+				t.row(w, "Endurance", wear)
+			}
+		} else {
+			t.line(r.Health)
+			t.line(r.Diagnostics)
+			t.line(temp + " " + wear)
+		}
+		if t.Summary {
+			continue
+		}
+		fmt.Fprintln(t.Out)
+		w := []int{22, 12, 8, t.Width - 48}
+		if !compact {
+			t.row(w, "ATTRIBUTE", "VALUE", "STATUS", "INTERPRETATION")
+		}
+		count := 0
+		for _, a := range r.Attributes {
+			if !a.Problem() && (t.Warnings || a.Detail && !t.All) {
+				continue
+			}
+			count++
+			msg := a.Interpretation
+			if a.Unit == "h" {
+				n, _ := strconv.ParseFloat(fmt.Sprint(a.Value), 64)
+				msg = fmt.Sprintf("%.1f years of operation", n/8766)
+			}
+			if !compact {
+				t.row(w, a.Name, value(a), a.Status, msg)
+			} else {
+				if t.Width >= 24 {
+					t.row([]int{t.Width - 10, 8}, a.Name+" · "+value(a), a.Status)
+				} else {
+					t.line(a.Name + " " + value(a))
+					t.line(a.Status)
+				}
+				t.line(msg)
+				fmt.Fprintln(t.Out)
+			}
+		}
+		if count == 0 {
+			t.line("No matching findings.")
+		}
+		if len(r.Recommendations) > 0 {
+			fmt.Fprintln(t.Out)
+			t.line("Recommendations")
+			for _, s := range r.Recommendations {
+				t.line("• " + s)
+			}
+		}
+	}
+}

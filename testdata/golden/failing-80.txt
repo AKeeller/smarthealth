@@ -1,0 +1,16 @@
+/dev/sda
+────────────────────────────────────────────────────────────────────────────────
+Health       CRITICAL
+Diagnostics  COMPLETE
+Temperature  39°C
+
+ATTRIBUTE               VALUE         STATUS    INTERPRETATION
+SMART health            Passed        GOOD      Manufacturer assessment
+Temperature             39°C          GOOD      Below advisory limit (50°C)
+Reallocated sectors     128           WARNING   Remapping recorded
+Pending sectors         24            CRITICAL  Potentially unreadable sectors
+Offline uncorrectable   8             CRITICAL  Uncorrectable reads recorded
+
+Recommendations
+• Back up important data immediately.
+• Compare media counters with a later snapshot.

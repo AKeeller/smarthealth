@@ -1,0 +1,21 @@
+/dev/sda · KXG60ZNV512G TOSHIBA · 512.1 GB
+────────────────────────────────────────────────────────────────────────────────
+Health       GOOD
+Diagnostics  COMPLETE
+Temperature  37°C
+Endurance    99% ███████████████████░
+
+ATTRIBUTE               VALUE         STATUS    INTERPRETATION
+SMART health            Passed        GOOD      Manufacturer assessment
+Temperature             37°C          GOOD      Below advisory limit (70°C)
+Critical warning        0x00          GOOD      No active warnings
+Available spare         100%          GOOD      At or above threshold
+Percentage used         1%            GOOD      Low estimated wear
+Data read               8.1 TB        INFO      Lifetime host reads
+Data written            2.0 TB        INFO      Lifetime host writes
+Power-on hours          12,173 h      INFO      1.4 years of operation
+Unsafe shutdowns        15            WARNING   Unclean shutdown history
+Media errors            0             GOOD      No recorded events
+
+Recommendations
+• Check for recurring unsafe shutdowns.
