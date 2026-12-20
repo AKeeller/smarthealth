@@ -1,6 +1,11 @@
 package health
 
-import "testing"
+import (
+	"fmt"
+	"os"
+	"smarthealth/internal/smartctl"
+	"testing"
+)
 
 func TestWear(t *testing.T) {
 	for _, tc := range []struct {
@@ -15,4 +20,30 @@ func TestWear(t *testing.T) {
 			t.Error(tc, r)
 		}
 	}
+}
+
+func fixture(t *testing.T, name string) smartctl.Object {
+	t.Helper()
+	b, err := os.ReadFile("../../testdata/fixtures/" + name + ".json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	o, err := smartctl.Decode(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return o
+}
+func TestNVMe(t *testing.T) {
+	o := fixture(t, "nvme")
+	r := Report{Health: Good}
+	if !r.nvme(o, DefaultPolicy()) || r.Health != Good || *r.Remaining != 99 {
+		t.Fatal(r)
+	}
+	for _, a := range r.Attributes {
+		if a.ID == "data_units_read" && fmt.Sprint(a.Value) == "8086917120000" {
+			return
+		}
+	}
+	t.Fatal(r.Attributes)
 }
