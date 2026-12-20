@@ -211,3 +211,32 @@ func TestSamsungQVO(t *testing.T) {
 		}
 	}
 }
+
+func TestATAStatistics(t *testing.T) {
+	o := fixture(t, "870-qvo")
+	stats, err := smartctl.Decode([]byte(`{"ata_device_statistics":{"pages":[{"number":1,"table":[
+ {"offset":24,"value":1234,"flags":{"valid":true}},
+ {"offset":40,"value":0,"flags":{"valid":true}}
+ ]}]}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	o["ata_device_statistics"] = stats["ata_device_statistics"]
+	r := Analyze(smartctl.Result{Data: o}, DefaultPolicy())
+	if get(t, r, "data_written").Value != int64(1234*512) || get(t, r, "data_read").Value != int64(0) {
+		t.Fatal(r)
+	}
+	if n, ok := ataBytes(o, 4096, 24); !ok || n != 1234*4096 {
+		t.Fatal(n)
+	}
+	write := o.Child("ata_device_statistics").Rows("pages")[0].Rows("table")[0]
+	write.Child("flags")["valid"] = false
+	if _, ok := ataBytes(o, 512, 24); ok {
+		t.Fatal("invalid field")
+	}
+	write.Child("flags")["valid"] = true
+	write["value"] = json.Number("9223372036854775807")
+	if _, ok := ataBytes(o, 512, 24); ok {
+		t.Fatal("overflow")
+	}
+}

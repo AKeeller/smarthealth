@@ -115,6 +115,11 @@ local policy. They do not extrapolate fleet statistics to an individual drive.
   Timeouts (188) have multiple possible causes including power or cabling.
   A nonzero packed raw timeout value gets an advisory without claiming an
   exact event count. Other composite encodings are left uninterpreted.
+* Prefer [ATA Device Statistics](https://github.com/smartmontools/smartmontools/blob/main/src/ataprint.cpp)
+  page 1, offsets 0x18 (written) and 0x28 (read). Multiply valid, unnormalized
+  logical sector counts by the reported logical block size. The optional query
+  uses the same device type. Its failure leaves the primary assessment intact.
+  Missing totals are omitted. Raw attributes remain visible in JSON and `--all`.
 * Power-on hours (9) and cycles (12) prefer structured top-level readings.
   Lifetime LBA fields (241/242) retain vendor units by default. On an 870 QVO
   SSD reporting 512-byte logical sectors, a simple Total_LBAs_Written (241)

@@ -47,3 +47,25 @@ func TestErrors(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestOptionalStatistics(t *testing.T) {
+	for _, code := range []int{0, 4} {
+		calls := 0
+		c := Client{time.Second, func(_ context.Context, args ...string) ([]byte, int, error) {
+			calls++
+			switch strings.Join(args, " ") {
+			case "-a -j -d sat /dev/sda":
+				return []byte(`{"device":{"protocol":"ATA"},"logical_block_size":512}`), 64, nil
+			case "-l devstat,1 -j -d sat /dev/sda":
+				return []byte(`{"ata_device_statistics":{"pages":[]}}`), code, nil
+			default:
+				t.Fatal(args)
+				return nil, 0, nil
+			}
+		}}
+		r := c.Read(t.Context(), Device{"/dev/sda", "sat"})
+		if calls != 2 || r.Exit != 64 || r.Err != nil || (r.Data["ata_device_statistics"] != nil) != (code == 0) {
+			t.Fatal(calls, r)
+		}
+	}
+}

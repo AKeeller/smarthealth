@@ -2,6 +2,7 @@ package health
 
 import (
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 
@@ -24,11 +25,37 @@ var counters = map[string]ataCounter{
 	"CRC_Error_Count":         {199, "CRC errors", "communication", Info, "Historical interface errors", "Check cable and connection if CRC errors recur."},
 }
 
+// ATA Device Statistics page 1 uses logical sectors at fixed byte offsets.
+// Skip invalid and normalized fields, including counters too large for int64 bytes.
+func ataBytes(o smartctl.Object, size, offset int64) (int64, bool) {
+	if size < 512 || size&(size-1) != 0 {
+		return 0, false
+	}
+	for _, page := range o.Child("ata_device_statistics").Rows("pages") {
+		if number, _ := page.Int("number"); number != 1 {
+			continue
+		}
+		for _, entry := range page.Rows("table") {
+			if pos, _ := entry.Int("offset"); pos != offset {
+				continue
+			}
+			flags := entry.Child("flags")
+			count, ok := entry.Int("value")
+			if ok && flags["valid"] != false && flags["normalized"] != true && count >= 0 && count <= math.MaxInt64/size {
+				return count * size, true
+			}
+		}
+	}
+	return 0, false
+}
+
 func (r *Report) ata(o smartctl.Object, p Policy) bool {
 	rpm, known := o.Int("rotation_rate")
 	hdd, ssd := known && rpm > 0, known && rpm == 0
 	var reallocated, pending, offline bool
 	sectorSize, _ := o.Int("logical_block_size")
+	read, hasRead := ataBytes(o, sectorSize, 0x28)
+	written, hasWritten := ataBytes(o, sectorSize, 0x18)
 	qvo := ssd && strings.HasPrefix(r.Model, "Samsung SSD 870 QVO ") && sectorSize == 512
 	for _, a := range o.Child("ata_smart_attributes").Rows("table") {
 		id, valid := a.Int("id")
@@ -106,12 +133,16 @@ func (r *Report) ata(o smartctl.Object, p Policy) bool {
 			}
 		case id == 241 && name == "Total_LBAs_Written", id == 242 && name == "Total_LBAs_Read":
 			// Samsung attribute 241 counts 512-byte host writes on the 870 QVO.
+			msg := "Lifetime counter; vendor unit unverified"
 			if qvo && id == 241 && simple && n < 1<<48 {
-				r.add("data_written", "Data written", "usage", n*512, "bytes", Info, "Lifetime host writes")
-				r.add(key, label, "usage", n, "", Info, "512 bytes per LBA")
+				if !hasWritten {
+					written, hasWritten = n*512, true
+				}
+				msg = "512 bytes per LBA"
+			}
+			r.add(key, label, "usage", n, "", Info, msg)
+			if id == 241 && hasWritten || id == 242 && hasRead {
 				r.detail()
-			} else {
-				r.add(key, label, "usage", n, "", Info, "Lifetime counter; vendor unit unverified")
 			}
 		case id == 9 && name == "Power_On_Hours" && simple && o.Child("power_on_time")["hours"] == nil:
 			r.add("power_on_hours", "Power-on hours", "usage", n, "h", Info, "Lifetime operation")
@@ -123,6 +154,12 @@ func (r *Report) ata(o smartctl.Object, p Policy) bool {
 			r.add(key, label, "vendor", n, "", Info, "Vendor-specific raw value")
 			r.detail()
 		}
+	}
+	if hasRead {
+		r.add("data_read", "Data read", "usage", read, "bytes", Info, "Lifetime host reads")
+	}
+	if hasWritten {
+		r.add("data_written", "Data written", "usage", written, "bytes", Info, "Lifetime host writes")
 	}
 	for _, kind := range []string{"extended", "summary"} {
 		if count, ok := o.Child("ata_smart_error_log").Child(kind).Int("count"); ok && count >= 0 {

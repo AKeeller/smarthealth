@@ -133,8 +133,9 @@ issues. See [interpretation rules and sources](docs/interpretation.md).
 
 ## Compatibility and limitations
 
-Discovery uses `smartctl --scan-open -j`. Each device gets one
-`smartctl -a -j` read, preserving discovered types. Use `--device-type`
+Discovery uses `smartctl --scan-open -j`. Each device gets a
+`smartctl -a -j` read, preserving discovered types. ATA devices may receive
+a second read-only query (`-l devstat,1`) for host read and write totals. Use `--device-type`
 with explicit paths for a manual override. Supported interfaces include SATA
 HDDs and SSDs, NVMe, standard SCSI/SAS error counters and SMART passthrough
 over USB. Support depends on the bridge firmware and installed smartctl.

@@ -81,10 +81,20 @@ func (c Client) Scan(ctx context.Context) ([]Device, error) {
 	return devices, err
 }
 func (c Client) Read(ctx context.Context, d Device) Result {
-	args := []string{"-a", "-j"}
+	args := []string{"-j"}
 	if d.Type != "" {
 		args = append(args, "-d", d.Type)
 	}
-	o, status, err := c.query(ctx, append(args, d.Path)...)
+	args = append(args, d.Path)
+	o, status, err := c.query(ctx, append([]string{"-a"}, args...)...)
+	// Keep optional log failures separate from the health assessment. Some
+	// SAT bridges support SMART attributes but reject general-purpose logs.
+	if size, ok := o.Int("logical_block_size"); err == nil && ok && size > 0 &&
+		o.Child("device").Text("protocol") == "ATA" && o["ata_device_statistics"] == nil && ctx.Err() == nil {
+		extra, code, readErr := c.query(ctx, append([]string{"-l", "devstat,1"}, args...)...)
+		if readErr == nil && code&4 == 0 && extra["ata_device_statistics"] != nil {
+			o["ata_device_statistics"] = extra["ata_device_statistics"]
+		}
+	}
 	return Result{d, o, status, err}
 }
