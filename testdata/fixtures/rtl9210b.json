@@ -1,0 +1,47 @@
+{
+  "device": {
+    "info_name": "/dev/sda [USB NVMe Realtek]",
+    "name": "/dev/sda",
+    "protocol": "NVMe",
+    "type": "sntrealtek"
+  },
+  "model_name": "SPCC M.2 PCIe SSD",
+  "smart_status": {
+    "nvme": {
+      "value": 0
+    },
+    "passed": true
+  },
+  "temperature": {
+    "current": 38
+  },
+  "nvme_smart_health_information_log": {
+    "available_spare": 100,
+    "available_spare_threshold": 5,
+    "controller_busy_time": 719,
+    "critical_comp_time": 0,
+    "critical_warning": 0,
+    "data_units_read": 162098,
+    "data_units_written": 1944909,
+    "host_reads": 5674388,
+    "host_writes": 77288982,
+    "media_errors": 0,
+    "num_err_log_entries": 0,
+    "percentage_used": 0,
+    "power_cycles": 69,
+    "power_on_hours": 225,
+    "temperature": 38,
+    "temperature_sensors": [
+      49
+    ],
+    "unsafe_shutdowns": 11,
+    "warning_temp_time": 0
+  },
+  "user_capacity": {
+    "blocks": 1000215216,
+    "bytes": 512110190592
+  },
+  "smartctl": {
+    "exit_status": 0
+  }
+}
