@@ -11,7 +11,7 @@ for arch in amd64 arm64 armhf i386; do
   root="$work/$arch"
   mkdir -p "$root"/{DEBIAN,usr/bin,usr/share/man/man1,usr/share/doc/smarthealth}
   install -m755 "dist/$arch/smarthealth" "$root/usr/bin/"
-  install -m644 LICENSE "$root/usr/share/doc/smarthealth/copyright"
+  { cat LICENSE; echo; cat THIRD_PARTY_NOTICES; } > "$root/usr/share/doc/smarthealth/copyright"
   gzip -n -9 -c man/smarthealth.1 > "$root/usr/share/man/man1/smarthealth.1.gz"
   cat > "$root/DEBIAN/control" <<CONTROL
 Package: smarthealth
@@ -27,7 +27,7 @@ CONTROL
   deb="smarthealth_${version}_${arch}.deb"
   archive="smarthealth_${version}_linux_${arch}.tar.gz"
   dpkg-deb --root-owner-group -Zgzip --build "$root" "dist/$deb"
-  tar -czf "dist/$archive" LICENSE man/smarthealth.1 -C "dist/$arch" smarthealth
+  tar -czf "dist/$archive" LICENSE THIRD_PARTY_NOTICES man/smarthealth.1 -C "dist/$arch" smarthealth
   test "$(dpkg-deb -f "dist/$deb" Architecture)" = "$arch"
   test "$(dpkg-deb -f "dist/$deb" Version)" = "$version"
   dpkg-deb -x "dist/$deb" "$work/check-$arch"
