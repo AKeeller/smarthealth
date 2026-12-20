@@ -1,0 +1,1 @@
+{"smart_status":{"passed":true},"device":{"type":"sat","protocol":"ATA"},"ata_smart_attributes":{"table":[{"id":197,"name":"Flash_Other","raw":{"value":98765}}]}}

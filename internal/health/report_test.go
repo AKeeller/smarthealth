@@ -63,3 +63,33 @@ func TestRecordedDisks(t *testing.T) {
 		}
 	}
 }
+func TestAnalyze(t *testing.T) {
+	for name, want := range map[string]int{"hdd": 0, "ssd": 0, "nvme": 0, "sas": 0, "crc": 0, "failing": 2, "realtek": 2, "worn": 1, "vendor": 3, "unsupported": 3, "truncated": 3} {
+		o := fixture(t, name)
+		r := Analyze(smartctl.Result{Data: o}, DefaultPolicy())
+		if r.Code() != want {
+			t.Error(name, r)
+		}
+		if name == "realtek" {
+			if r.Recommendations[0] != backup || r.Attributes[len(r.Attributes)-2].Value != "Aborted" || r.Attributes[len(r.Attributes)-1].Value != "Short" {
+				t.Error(r)
+			}
+		}
+	}
+}
+func TestExitBits(t *testing.T) {
+	for exit, want := range map[int]int{4: 3, 8: 2, 16: 2, 32: 0, 64: 0, 128: 0, 124: 2} {
+		r := Analyze(smartctl.Result{Data: fixture(t, "hdd"), Exit: exit}, DefaultPolicy())
+		if r.Code() != want {
+			t.Error(exit, r)
+		}
+	}
+}
+func FuzzSnapshot(f *testing.F) {
+	f.Add([]byte(`{"smart_status":{"passed":true}}`))
+	f.Fuzz(func(t *testing.T, b []byte) {
+		if o, err := smartctl.Decode(b); err == nil {
+			Analyze(smartctl.Result{Data: o}, DefaultPolicy())
+		}
+	})
+}

@@ -1,0 +1,168 @@
+package health
+
+import (
+	"cmp"
+	"fmt"
+	"slices"
+	"smarthealth/internal/smartctl"
+	"strings"
+)
+
+func Analyze(in smartctl.Result, p Policy) Report {
+	o := in.Data
+	dev := o.Child("device")
+	r := Report{Device: in.Device.Path, DeviceType: cmp.Or(in.Device.Type, dev.Text("type")), Protocol: dev.Text("protocol"), Model: cmp.Or(o.Text("model_name"), o.Text("scsi_model_name"), o.Text("scsi_product")), Exit: in.Exit, Health: Good, Diagnostics: Complete}
+	if n, ok := o.Child("user_capacity").Int("bytes"); ok && n > 0 {
+		r.Capacity = &n
+	}
+	if in.Err != nil {
+		r.missing("collection", "Collection", in.Err.Error())
+	}
+	support := o.Child("smart_support")
+	disabled := support["enabled"] == false || support["available"] == false || o["smart_support"] == false
+	if disabled {
+		r.missing("support", "SMART support", "Unsupported or disabled")
+	}
+	if passed, ok := o.Child("smart_status")["passed"].(bool); ok {
+		r.Passed = &passed
+		if passed {
+			r.add("smart_status", "SMART health", "manufacturer", "Passed", "", Good, "Manufacturer assessment")
+		} else {
+			r.add("smart_status", "SMART health", "manufacturer", "Failed", "", Critical, "Manufacturer reports failure")
+			r.advise(backup)
+		}
+	} else if in.Err == nil {
+		r.missing("smart_status", "SMART health", "No manufacturer assessment")
+	}
+	r.flags()
+	if r.Protocol == "" {
+		switch {
+		case o["nvme_smart_health_information_log"] != nil:
+			r.Protocol = "NVMe"
+		case o["ata_smart_attributes"] != nil:
+			r.Protocol = "ATA"
+		case o["scsi_error_counter_log"] != nil:
+			r.Protocol = "SCSI"
+		}
+	}
+	core := false
+	if o != nil && !disabled || o["nvme_smart_health_information_log"] != nil || o["ata_smart_attributes"] != nil {
+		r.thermal(o, p)
+		switch r.Protocol {
+		case "NVMe":
+			core = r.nvme(o, p)
+		case "ATA":
+			core = r.ata(o, p)
+		case "SCSI":
+			core = r.scsi(o)
+		}
+		if r.Protocol != "NVMe" {
+			if n, ok := o.Child("power_on_time").Int("hours"); ok && n >= 0 {
+				r.add("power_on_hours", "Power-on hours", "usage", n, "h", Info, "Lifetime operation")
+			}
+			if n, ok := o.Int("power_cycle_count"); ok && n >= 0 {
+				r.add("power_cycles", "Power cycles", "power", n, "", Info, "Lifetime power cycles")
+				r.detail()
+			}
+		}
+		r.tests(o)
+		if !core {
+			r.missing("coverage", "Core diagnostics", "Insufficient SMART measurements")
+		}
+	}
+	if !core || r.Passed == nil || disabled || in.Err != nil {
+		if r.Health == Good {
+			r.Health = Unknown
+		}
+		if !core && r.Passed == nil && r.Temperature == nil && r.Health == Unknown {
+			r.Diagnostics = Unavailable
+		} else {
+			r.Diagnostics = Partial
+		}
+	}
+	if r.Diagnostics != Complete && in.Err == nil {
+		r.advise("Check SMART access, device type and bridge support.")
+	}
+	if slices.Contains(r.Recommendations, backup) {
+		r.Recommendations = append([]string{backup}, slices.DeleteFunc(r.Recommendations, func(s string) bool { return s == backup || s == manual })...)
+	}
+	if len(r.Recommendations) == 0 && r.Health == Good {
+		r.advise("No immediate intervention indicated by available SMART data.")
+	}
+	return r
+}
+
+func (r *Report) tests(o smartctl.Object) {
+	var rows []smartctl.Object
+	switch r.Protocol {
+	case "NVMe":
+		log := o.Child("nvme_self_test_log")
+		if op, ok := log.Child("current_self_test_operation").Int("value"); ok && op > 0 {
+			r.add("test_running", "Current self-test", "diagnostics", "Running", "", Unknown, "Await completion")
+		}
+		rows = log.Rows("table")
+	case "ATA":
+		log := o.Child("ata_smart_self_test_log")
+		rows = log.Child("extended").Rows("table")
+		if len(rows) == 0 {
+			rows = log.Child("standard").Rows("table")
+		}
+	case "SCSI":
+		for i := range 20 {
+			if row := o.Child(fmt.Sprintf("scsi_self_test_%d", i)); row != nil {
+				rows = append(rows, row)
+			}
+		}
+	}
+	success := false
+	for i, row := range rows {
+		kind, res := row.Child("type"), row.Child("status")
+		switch r.Protocol {
+		case "NVMe":
+			kind, res = row.Child("self_test_code"), row.Child("self_test_result")
+		case "SCSI":
+			kind, res = row.Child("code"), row.Child("result")
+		}
+		label := cmp.Or(kind.Text("string"), "Self-test")
+		code, ok := res.Int("value")
+		if r.Protocol == "ATA" {
+			code >>= 4
+		}
+		status, value := Unknown, "Incomplete"
+		switch {
+		case !ok:
+			value = "Unknown"
+		case code == 0:
+			status, value = Good, "Passed"
+		case r.Protocol == "NVMe" && code >= 5 && code <= 7, r.Protocol != "NVMe" && code >= 4 && code <= 8:
+			status, value = Warning, "Failed"
+		case code == 15:
+			value = "Running"
+		case code == 1 || code == 2 || r.Protocol == "NVMe" && (code == 3 || code == 4 || code == 8 || code == 9):
+			value = "Aborted"
+		}
+		msg := strings.TrimSpace(label + " " + res.Text("string"))
+		if hours, ok := row.Int("power_on_hours"); ok {
+			msg += fmt.Sprintf(" at %d h", hours)
+		}
+		if i == 0 {
+			r.add("last_attempt", "Last self-test", "diagnostics", value, "", status, msg)
+			if status == Warning {
+				r.advise("Verify backups and investigate the latest self-test failure.")
+			}
+			if status == Unknown && code != 15 {
+				r.advise(manual)
+			}
+		}
+		if !success && status == Good {
+			success = true
+			r.add("last_success", "Last passed test", "diagnostics", label, "", Good, msg)
+			if i == 0 {
+				r.detail()
+			}
+		}
+	}
+	if len(rows) > 0 && !success {
+		r.add("last_success", "Last passed test", "diagnostics", nil, "", Unknown, "No success in available history")
+	}
+}

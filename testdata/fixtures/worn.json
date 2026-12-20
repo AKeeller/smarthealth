@@ -1,0 +1,1 @@
+{"device":{"protocol":"ATA"},"smart_status":{"passed":true},"model_name":"KINGSTON SKC300S37A120G","in_smartctl_database":true,"rotation_rate":0,"temperature":{"current":31},"ata_smart_attributes":{"table":[{"id":5,"name":"Reallocated_Sector_Ct","raw":{"value":0}},{"id":231,"name":"SSD_Life_Left","value":12,"raw":{"value":0}}]}}
