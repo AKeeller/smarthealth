@@ -47,3 +47,19 @@ func TestNVMe(t *testing.T) {
 	}
 	t.Fatal(r.Attributes)
 }
+func TestRecordedDisks(t *testing.T) {
+	for _, name := range []string{"ssd", "hdd", "crc", "sas"} {
+		o := fixture(t, name)
+		r := Report{Health: Good}
+		if name == "sas" {
+			if !r.scsi(o) {
+				t.Fatal(r)
+			}
+		} else if !r.ata(o, DefaultPolicy()) {
+			t.Fatal(r)
+		}
+		if r.Health != Good || name == "crc" && len(r.Recommendations) == 0 {
+			t.Error(name, r)
+		}
+	}
+}
