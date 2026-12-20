@@ -141,9 +141,9 @@ func (t Terminal) Print(reports []health.Report) {
 	}
 	t.Width = min(t.Width, 120)
 	compact := t.Width < 72
-	widths := []int{12, t.Width - 55, 9, 6, 6, 8, 2}
+	widths := []int{12, t.Width - 57, 9, 6, 6, 8, 4}
 	if t.Summary && !compact {
-		t.row(widths, "DEVICE", "MODEL", "CAPACITY", "TEMP", "LEFT", "HEALTH", "DX")
+		t.row(widths, "DEVICE", "MODEL", "CAPACITY", "TEMP", "LEFT", "HEALTH", "DATA")
 	}
 	for i, r := range reports {
 		if i > 0 && (!t.Summary || compact) {
@@ -151,11 +151,8 @@ func (t Terminal) Print(reports []health.Report) {
 		}
 		cap, temp, wear := metrics(r)
 		if t.Summary && !compact {
-			dx := "OK"
-			if r.Diagnostics != health.Complete {
-				dx = "?"
-			}
-			t.row(widths, r.Device, r.Model, cap, temp, wear, r.Health, dx)
+			coverage := map[string]string{health.Complete: "FULL", health.Partial: "PART", health.Unavailable: "NONE"}[r.Diagnostics]
+			t.row(widths, r.Device, r.Model, cap, temp, wear, r.Health, coverage)
 			continue
 		}
 		title := r.Device
@@ -205,7 +202,14 @@ func (t Terminal) Print(reports []health.Report) {
 			msg := a.Interpretation
 			if a.Unit == "h" {
 				n, _ := strconv.ParseFloat(fmt.Sprint(a.Value), 64)
-				msg = fmt.Sprintf("%.1f years of operation", n/8766)
+				switch {
+				case n >= 8766:
+					msg = fmt.Sprintf("%.1f years of operation", n/8766)
+				case n >= 24:
+					msg = fmt.Sprintf("%.1f days of operation", n/24)
+				default:
+					msg = "Lifetime operation"
+				}
 			}
 			if !compact {
 				t.row(w, a.Name, value(a), a.Status, msg)

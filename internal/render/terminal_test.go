@@ -54,3 +54,14 @@ func TestTerminal(t *testing.T) {
 		}
 	}
 }
+
+func TestShortLifetimes(t *testing.T) {
+	for hours, expected := range map[int]string{0: "Lifetime operation", 225: "9.4 days", 17532: "2.0 years"} {
+		var b strings.Builder
+		term := Terminal{Out: &b, Width: 100}
+		term.Print([]health.Report{{Attributes: []health.Attribute{{Name: "Power-on hours", Value: hours, Unit: "h", Status: health.Info}}}})
+		if !strings.Contains(b.String(), expected) {
+			t.Fatal(b.String())
+		}
+	}
+}

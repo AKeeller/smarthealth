@@ -95,8 +95,8 @@ sudo smarthealth -d sntrealtek /dev/sdb
 ```
 
 Place options before devices. Use `--summary` separately from JSON, all or
-warnings-only. DX in the summary is OK for complete core diagnostics and ?
-otherwise. Default timeout is 30 seconds per scan or disk. Run without sudo
+warnings-only. DATA summarizes core diagnostic coverage as FULL, PART or NONE.
+Default timeout is 30 seconds per scan or disk. Run without sudo
 when you have device access. The program never invokes sudo, starts a test
 or changes drive settings. Reading a disk may wake it.
 
