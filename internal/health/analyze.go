@@ -90,9 +90,6 @@ func Analyze(in smartctl.Result, p Policy) Report {
 	if slices.Contains(r.Recommendations, backup) {
 		r.Recommendations = append([]string{backup}, slices.DeleteFunc(r.Recommendations, func(s string) bool { return s == backup || s == manual })...)
 	}
-	if len(r.Recommendations) == 0 && r.Health == Good && !slices.ContainsFunc(r.Attributes, Attribute.Problem) {
-		r.advise("No immediate intervention indicated by available SMART data.")
-	}
 	return r
 }
 
