@@ -1,0 +1,171 @@
+# smarthealth
+
+Read a Linux disk health report in one command. **smarthealth** collects
+structured data from smartctl, explains the measurements and suggests what
+to check next. It works over SSH and exits after one report.
+
+A disk can pass the manufacturer's SMART check and still have trouble reading
+data. This example uses a simulated failing HDD.
+
+```text
+/dev/sda
+────────────────────────────────────────────────────────────────────────────────
+Health       CRITICAL
+Diagnostics  COMPLETE
+Temperature  39°C
+
+ATTRIBUTE               VALUE         STATUS    INTERPRETATION
+SMART health            Passed        GOOD      Manufacturer assessment
+Temperature             39°C          GOOD      Below advisory limit (50°C)
+Reallocated sectors     128           WARNING   Remapping recorded
+Pending sectors         24            CRITICAL  Potentially unreadable sectors
+Offline uncorrectable   8             CRITICAL  Uncorrectable reads recorded
+
+Recommendations
+• Back up important data immediately.
+• Compare media counters with a later snapshot.
+```
+
+## Install on Linux
+
+Open **Releases** in this GitHub repository. Download the package matching
+your system and the same release's `checksums.txt`. From the download directory,
+verify the checksum and check that your file is listed as OK. These examples
+use version 0.1.0. Substitute the version you downloaded.
+
+```sh
+sha256sum --ignore-missing -c checksums.txt
+sudo apt install ./smarthealth_0.1.0_amd64.deb
+smarthealth --version
+sudo smarthealth
+```
+
+APT installs smartmontools automatically. With smartmontools already installed,
+`sudo dpkg -i smarthealth_0.1.0_amd64.deb` also works. Install a newer package
+the same way. Remove it with `sudo apt remove smarthealth`.
+
+| Linux userspace | Debian and archive suffix | Go target |
+| --- | --- | --- |
+| x86-64 | amd64 | amd64 |
+| 64-bit ARM | arm64 | arm64 |
+| ARMv7 hard float | armhf | arm, GOARM=7 |
+| 32-bit x86 | i386 | 386 |
+
+### Raspberry Pi
+
+Run `dpkg --print-architecture` on the Pi. Use the OS architecture even when
+the CPU supports both modes. On a Pi with a 32-bit OS, check `uname -m` too.
+ARMv6 devices such as the original Pi Zero are unsupported.
+
+```sh
+# Raspberry Pi OS 32-bit on ARMv7 or newer
+sudo apt install ./smarthealth_0.1.0_armhf.deb
+
+# Raspberry Pi OS 64-bit
+sudo apt install ./smarthealth_0.1.0_arm64.deb
+```
+
+### Other distributions
+
+Install smartmontools with the system package manager. Use a recent 7.x
+version with JSON support, especially for USB bridges. Download and verify
+the matching standalone archive as above. For example, on ARM64:
+
+```sh
+tar xzf smarthealth_0.1.0_linux_arm64.tar.gz
+sudo install -m755 smarthealth /usr/local/bin/smarthealth
+sudo install -Dm644 man/smarthealth.1 /usr/local/share/man/man1/smarthealth.1
+```
+
+## Usage
+
+```sh
+smarthealth --help
+smarthealth --version
+sudo smarthealth                           # discover accessible disks
+sudo smarthealth /dev/sda
+sudo smarthealth /dev/sda /dev/nvme0
+sudo smarthealth --summary                 # LEFT is estimated NVMe endurance
+sudo smarthealth --warnings-only           # warnings, critical and unknown
+sudo smarthealth --all                     # include unclassified ATA values
+sudo smarthealth --no-color
+sudo smarthealth --timeout 45s --json > report.json
+sudo smarthealth -d sat /dev/sda
+sudo smarthealth -d sntrealtek /dev/sdb
+```
+
+Place options before devices. Use `--summary` separately from JSON, all or
+warnings-only. DX in the summary is OK for complete core diagnostics and ?
+otherwise. Default timeout is 30 seconds per scan or disk. Run without sudo
+when you have device access. The program never invokes sudo, starts a test
+or changes drive settings. Reading a disk may wake it.
+
+Color is automatic on interactive terminals. Set `NO_COLOR` or pass
+`--no-color` to disable it. Redirected output is plain text. Reports exclude
+serial numbers, WWNs and raw smartctl payloads. Paths and models remain
+visible. Review reports before posting them publicly.
+
+## What the results mean
+
+* **GOOD** indicates no active issue under the current policy. It can include
+  advisories for previous unsafe shutdowns, cable errors or moderate wear.
+* **WARNING** calls for investigation, for example after media errors or high wear.
+* **CRITICAL** calls for prompt action such as securing data or addressing
+  overheating. Read the finding before deciding to replace hardware.
+* **UNKNOWN** indicates insufficient evidence. **INFO** labels usage data.
+
+NVMe wear is advisory at 50%, high at 80% and critical from 100% used.
+Estimated endurance is independent of overall health. Diagnostic coverage
+describes the evidence available for assessment. A passing snapshot cannot
+predict future reliability. Keep independent backups.
+
+| Exit | Meaning |
+| --- | --- |
+| 0 | Good with complete core diagnostics |
+| 1 | Warning |
+| 2 | Critical |
+| 3 | Incomplete, inaccessible, unknown or empty scan |
+| 4 | Invalid arguments or application error |
+
+For multiple disks, critical takes precedence over warning, then incomplete,
+then good. Inspect every device in [JSON](docs/json.md) to catch simultaneous
+issues. See [interpretation rules and sources](docs/interpretation.md).
+
+## Compatibility and limitations
+
+Discovery uses `smartctl --scan-open -j`. Each device gets one
+`smartctl -a -j` read, preserving discovered types. Use `--device-type`
+with explicit paths for a manual override. Supported interfaces include SATA
+HDDs and SSDs, NVMe, standard SCSI/SAS error counters and SMART passthrough
+over USB. Support depends on the bridge firmware and installed smartctl.
+Common drivers include sat, sntrealtek, sntjmicron and sntasmedia. Check
+`smartctl --help` for local availability. If automatic discovery misses
+a disk, try the explicit device and its documented type.
+
+Some controllers filter SMART logs. Hardware RAID, legacy interfaces, eMMC
+and SD cards have no dedicated support. ATA vendor encodings vary. Unknown
+values are available for inspection without guessing a lifetime percentage.
+No background service, stored history, trend analysis or automatic repairs
+are included.
+
+## Build and contribute
+
+Use Go 1.26 or newer, Make and Git. The only direct external Go module is
+golang.org/x/term. Tests use anonymized and synthetic fixtures and require
+neither root, hardware nor smartctl.
+
+```sh
+make build
+./smarthealth --help
+make check
+go test -race ./...
+make packages VERSION=0.1.0
+```
+
+Packaging needs Bash, dpkg-deb with --root-owner-group, tar, gzip, cmp
+and shasum. On Debian, install build-essential, git, dpkg-dev and
+libdigest-sha-perl plus a suitable Go toolchain. Packages and checksums
+are written to `dist/`. No root access is needed to build them.
+
+See [contributing](CONTRIBUTING.md) for fixtures, testing and releases.
+Distributed under the [MIT license](LICENSE).
