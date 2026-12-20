@@ -46,7 +46,8 @@ func Analyze(in smartctl.Result, p Policy) Report {
 		}
 	}
 	core := false
-	if o != nil && !disabled || o["nvme_smart_health_information_log"] != nil || o["ata_smart_attributes"] != nil {
+	hasLog := o["nvme_smart_health_information_log"] != nil || o["ata_smart_attributes"] != nil || o["scsi_error_counter_log"] != nil
+	if hasLog || (o != nil && !disabled && (in.Err == nil || r.Passed != nil)) {
 		r.thermal(o, p)
 		switch r.Protocol {
 		case "NVMe":
@@ -126,6 +127,7 @@ func (r *Report) tests(o smartctl.Object) {
 		label := cmp.Or(kind.Text("string"), "Self-test")
 		code, ok := res.Int("value")
 		if r.Protocol == "ATA" {
+			ok = ok && code >= 0 && code <= 255
 			code >>= 4
 		}
 		status, value := Unknown, "Incomplete"
@@ -142,7 +144,14 @@ func (r *Report) tests(o smartctl.Object) {
 			value = "Aborted"
 		}
 		msg := strings.TrimSpace(label + " " + res.Text("string"))
-		if hours, ok := row.Int("power_on_hours"); ok {
+		hours, recorded := row.Int("power_on_hours")
+		switch r.Protocol {
+		case "ATA":
+			hours, recorded = row.Int("lifetime_hours")
+		case "SCSI":
+			hours, recorded = row.Child("power_on_time").Int("hours")
+		}
+		if recorded && hours >= 0 {
 			msg += fmt.Sprintf(" at %d h", hours)
 		}
 		if i == 0 {

@@ -1,0 +1,17 @@
+{
+  "device": {"name":"/dev/sdc","protocol":"ATA","type":"sat"},
+  "smartctl":{"exit_status":64},
+  "rotation_rate":5400,
+  "smart_status":{"passed":true},
+  "temperature":{"current":40},
+  "ata_smart_attributes":{"table":[
+    {"id":5,"name":"Reallocated_Sector_Ct","raw":{"value":0}},
+    {"id":197,"name":"Current_Pending_Sector","raw":{"value":0}},
+    {"id":198,"name":"Offline_Uncorrectable","raw":{"value":0}},
+    {"id":199,"name":"UDMA_CRC_Error_Count","raw":{"value":9}}
+  ]},
+  "ata_smart_self_test_log":{"standard":{"table":[
+    {"type":{"string":"Extended offline"},"status":{"value":25},"lifetime_hours":110},
+    {"type":{"string":"Short offline"},"status":{"value":0},"lifetime_hours":100}
+  ]}}
+}

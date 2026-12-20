@@ -2,7 +2,7 @@ package health
 
 import (
 	"fmt"
-	"slices"
+
 	"smarthealth/internal/smartctl"
 	"strconv"
 	"strings"
@@ -54,7 +54,10 @@ func (r *Report) ata(o smartctl.Object, p Policy) bool {
 		} else if a.Text("when_failed") == "past" {
 			r.advisory(key+"_past", label, "manufacturer", "Past", "", "Historical threshold violation")
 		}
-		if ssd && id == 231 && name == "SSD_Life_Left" && o["in_smartctl_database"] == true && (strings.HasPrefix(r.Model, "KINGSTON SKC100S3") || strings.HasPrefix(r.Model, "KINGSTON SKC300S37A")) && nok && norm >= 1 && norm <= 100 {
+		kingston := strings.HasPrefix(r.Model, "KINGSTON SKC100S3") || strings.HasPrefix(r.Model, "KINGSTON SKC300S37A")
+		indexed := ssd && id == 231 && name == "SSD_Life_Left" && kingston &&
+			o["in_smartctl_database"] == true && nok && norm >= 1 && norm <= 100
+		if indexed {
 			status := Good
 			if norm <= 100-p.High {
 				status = Warning
@@ -70,7 +73,7 @@ func (r *Report) ata(o smartctl.Object, p Policy) bool {
 		}
 		// Composite raw encodings are unsafe to interpret as event counts.
 		simple := raw.Text("string") == "" || raw.Text("string") == strconv.FormatInt(n, 10)
-		if c, found := counters[name]; found && id == c.id && simple && (id != 10 || hdd) && id != 188 {
+		if c, found := counters[name]; found && id == c.id && simple && (id != 10 || hdd) {
 			switch id {
 			case 5:
 				reallocated = true
@@ -105,7 +108,7 @@ func (r *Report) ata(o smartctl.Object, p Policy) bool {
 			r.add("power_on_hours", "Power-on hours", "usage", n, "h", Info, "Lifetime operation")
 		case id == 12 && name == "Power_Cycle_Count" && simple && o["power_cycle_count"] == nil:
 			r.add("power_cycles", "Power cycles", "power", n, "", Info, "Lifetime power cycles")
-		case ssd && (name == "Wear_Leveling_Count" || name == "Media_Wearout_Indicator" || name == "SSD_Life_Left") && nok && !slices.ContainsFunc(r.Attributes, func(a Attribute) bool { return a.ID == "ssd_life" }):
+		case ssd && (name == "Wear_Leveling_Count" || name == "Media_Wearout_Indicator" || name == "SSD_Life_Left") && nok && !indexed:
 			r.add(key, label, "endurance", norm, "", Info, "Normalized wear indicator; vendor scale")
 		default:
 			r.add(key, label, "vendor", n, "", Info, "Vendor-specific raw value")
@@ -131,7 +134,7 @@ func (r *Report) scsi(o smartctl.Object) bool {
 	complete := true
 	for _, op := range []string{"read", "write", "verify", "grown"} {
 		n, ok := o.Child("scsi_error_counter_log").Child(op).Int("total_uncorrected_errors")
-		name := "Uncorrected " + op + "s"
+		name := "Uncorrected " + op + " errors"
 		if op == "grown" {
 			name = "Grown defects"
 			n, ok = o.Int("scsi_grown_defect_list")

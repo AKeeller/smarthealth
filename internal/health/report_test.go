@@ -1,9 +1,11 @@
 package health
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"smarthealth/internal/smartctl"
+	"strings"
 	"testing"
 )
 
@@ -92,4 +94,75 @@ func FuzzSnapshot(f *testing.F) {
 			Analyze(smartctl.Result{Data: o}, DefaultPolicy())
 		}
 	})
+}
+
+func get(t *testing.T, r Report, id string) Attribute {
+	t.Helper()
+	for _, a := range r.Attributes {
+		if a.ID == id {
+			return a
+		}
+	}
+	t.Fatal("missing", id)
+	return Attribute{}
+}
+
+func TestThermalLimits(t *testing.T) {
+	for temp, want := range map[int]string{60: Good, 61: Warning, 78: Warning, 79: Critical} {
+		o, err := smartctl.Decode(fmt.Appendf(nil, `{"temperature":{"current":%d},"nvme_composite_temperature_threshold":{"warning":61,"critical":79}}`, temp))
+		if err != nil {
+			t.Fatal(err)
+		}
+		r := Report{Protocol: "NVMe", Health: Good}
+		r.thermal(o, DefaultPolicy())
+		if r.Health != want {
+			t.Error(temp, r)
+		}
+	}
+}
+
+func TestSAT(t *testing.T) {
+	r := Analyze(smartctl.Result{Data: fixture(t, "usb-sata"), Exit: 64}, DefaultPolicy())
+	if r.Health != Good || get(t, r, "ata_199").Status != Warning || get(t, r, "last_attempt").Value != "Aborted" || !strings.Contains(get(t, r, "last_success").Interpretation, "100 h") {
+		t.Fatal(r)
+	}
+}
+
+func TestWarningBits(t *testing.T) {
+	r := Report{}
+	r.criticalBits(255)
+	for _, s := range []string{"spare", "Temperature", "Reliability", "read-only", "backup", "Persistent", "bit 6", "bit 7"} {
+		if !strings.Contains(r.Attributes[0].Interpretation, s) || r.Health != Critical {
+			t.Fatal(s, r)
+		}
+	}
+}
+
+func TestNVMeLimits(t *testing.T) {
+	for _, tc := range []struct {
+		spare  string
+		errors string
+		want   string
+	}{{"9", "0", Critical}, {"10", "0", Good}, {"10", "1", Warning}, {"101", "0", Unknown}} {
+		o := fixture(t, "nvme")
+		l := o.Child("nvme_smart_health_information_log")
+		l["available_spare"] = json.Number(tc.spare)
+		l["media_errors"] = json.Number(tc.errors)
+		l["data_units_written"] = json.Number("18446744073709551616")
+		r := Analyze(smartctl.Result{Data: o}, DefaultPolicy())
+		if r.Health != tc.want || fmt.Sprint(get(t, r, "data_units_written").Value) != "9444732965739290427392000" {
+			t.Error(tc, r)
+		}
+	}
+}
+
+func TestATANormalizedThreshold(t *testing.T) {
+	o := fixture(t, "hdd")
+	a := o.Child("ata_smart_attributes").Rows("table")[0]
+	a["value"] = json.Number("5")
+	a["thresh"] = json.Number("5")
+	a.Child("flags")["prefailure"] = true
+	if r := Analyze(smartctl.Result{Data: o}, DefaultPolicy()); r.Health != Critical || r.Recommendations[0] != backup {
+		t.Fatal(r)
+	}
 }
