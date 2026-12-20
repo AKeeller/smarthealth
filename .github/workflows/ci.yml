@@ -1,0 +1,33 @@
+name: CI
+on:
+  push:
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version: '1.26.x'
+          check-latest: true
+      - run: make check
+      - run: go test -race ./...
+      - run: make packages
+      - name: Smoke test Debian install, upgrade and removal
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ./dist/smarthealth_0.1.0_amd64.deb
+          smarthealth --version | grep -F '0.1.0'
+          make packages VERSION=0.1.1
+          sudo dpkg -i dist/smarthealth_0.1.1_amd64.deb
+          test "$(dpkg-query -W -f='${Version}' smarthealth)" = 0.1.1
+          sudo dpkg --remove smarthealth
+          test ! -e /usr/bin/smarthealth
