@@ -1,0 +1,55 @@
+# JSON interface, schema 1
+
+`smarthealth --json` emits one object. Invalid CLI arguments produce a usage
+error on stderr. A scan failure can leave an empty devices array. Inspections
+that fail still have an entry. Consumers should check the process exit code
+and then examine all devices.
+
+A typical empty scan response is
+
+```json
+{
+  "schema_version": 1,
+  "version": "0.1.0",
+  "devices": [],
+  "scan_error": "no SMART devices found; check permissions (sudo) or specify a device and bridge type"
+}
+```
+
+| Device field | Meaning |
+| --- | --- |
+| device, device_type, protocol, model | Requested path and available identifiers. Type can be a bridge driver. |
+| capacity_bytes | Optional decimal byte count |
+| smart_passed | Manufacturer assessment, true, false or null |
+| smartctl_exit | Combined smartctl mask. Zero also serves as the initial mask if no exit was obtained. Check collection findings. |
+| health | GOOD, WARNING, CRITICAL or UNKNOWN |
+| diagnostics | COMPLETE, PARTIAL or UNAVAILABLE |
+| temperature_celsius | Optional signed current reading |
+| endurance_remaining_percent | Optional NVMe estimate in [0,100] |
+| attributes | Ordered findings, including supplementary details by default |
+| recommendations | Array of human-readable actions |
+
+Each finding has an id, name, category, value, status and interpretation.
+A unit may be present (bytes, min, h, °C, %, mask). Value may be an integer,
+boolean, string or null. Use an arbitrary precision JSON decoder for large
+counters. Status also allows INFO. An optional `advisory: true` marks a
+warning that does not change overall health. Use protocol and id together.
+ATA IDs alone cannot determine semantics across models. Presentation text may
+change. Ignore unknown fields and reject unsupported schema versions.
+
+For example, one attribute in the recorded NVMe fixture is
+
+```json
+{
+  "id": "unsafe_shutdowns",
+  "name": "Unsafe shutdowns",
+  "category": "power",
+  "value": 15,
+  "status": "WARNING",
+  "interpretation": "Unclean shutdown history",
+  "advisory": true
+}
+```
+
+`--warnings-only` filters attributes after assessment. The grade, coverage
+and recommendations remain unchanged.
