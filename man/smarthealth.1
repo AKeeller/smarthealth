@@ -1,0 +1,51 @@
+.TH SMARTHEALTH 1 "December 20, 2026" "smarthealth" "User Commands"
+.SH NAME
+smarthealth \- assess disk health from smartctl JSON
+.SH SYNOPSIS
+.B smarthealth
+.RI [ options ] " [device ...]"
+.SH DESCRIPTION
+Read one SMART snapshot per device. With no paths, scan for accessible
+devices. Reads may wake disks. No settings are changed and no tests started.
+Run with elevated privileges only if access requires it.
+.SH OPTIONS
+.TP
+.BR \-d ", " \-\-device-type " TYPE"
+Override smartctl device type for all explicit paths,
+for example sat or sntrealtek.
+.TP
+.BR \-s ", " \-\-summary
+Compact overview. DX shows OK for complete core coverage and ? otherwise.
+Use separately from JSON, all and warnings-only.
+.TP
+.BR \-w ", " \-\-warnings-only
+Keep warning, critical and unknown attributes.
+.TP
+.BR \-a ", " \-\-all
+Include supplementary and vendor attributes.
+.TP
+.B \-\-json
+Print schema version 1 JSON including supplementary attributes.
+.TP
+.B \-\-no-color
+Disable colors. NO_COLOR and redirected output also disable colors.
+.TP
+.B \-\-timeout DURATION
+Time limit per scan or read, for example 45s or 2m. Default 30s.
+.TP
+.BR \-v ", " \-\-version
+Show build metadata.
+.TP
+.BR \-h ", " \-\-help
+Show usage.
+.SH EXIT STATUS
+0 good, 1 warning, 2 critical, 3 unknown or incomplete,
+4 application or usage error.
+For several disks, critical takes precedence over warning,
+then incomplete, then good.
+Historical advisories may appear on a good disk.
+.SH LIMITATIONS
+A passing assessment cannot guarantee reliability. Estimated endurance is
+not a prediction of time to failure. Keep independent backups.
+.SH SEE ALSO
+.BR smartctl (8)
