@@ -4,6 +4,9 @@ smarthealth \- assess disk health from smartctl JSON
 .SH SYNOPSIS
 .B smarthealth
 .RI [ options ] " [device ...]"
+.br
+.B smarthealth completion
+.I bash | zsh | fish
 .SH DESCRIPTION
 Read one SMART snapshot per device. With no paths, scan for accessible
 devices. Reads may wake disks. No settings are changed and no tests started.
@@ -38,6 +41,13 @@ Show build metadata.
 .TP
 .BR \-h ", " \-\-help
 Show usage.
+.SH SHELL COMPLETION
+The completion command prints a script for Bash, Zsh or Fish.
+Debian packages install all three automatically.
+Enable completion in your shell and start a new session.
+For Bash, install bash-completion for automatic loading.
+Completion suggests flags, common device types, example timeouts and
+device paths. It never invokes smartctl.
 .SH EXIT STATUS
 0 good, 1 warning, 2 critical, 3 unknown or incomplete,
 4 application or usage error.

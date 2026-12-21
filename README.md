@@ -105,6 +105,50 @@ Color is automatic on interactive terminals. Set `NO_COLOR` or pass
 serial numbers, WWNs and raw smartctl payloads. Paths and models remain
 visible. Review reports before posting them publicly.
 
+## Shell completion
+
+Debian packages install completion for Bash, Zsh and Fish. Start a new
+shell after upgrading. Bash needs `bash-completion` for automatic loading.
+Zsh needs its completion system initialized with `compinit`.
+
+Try pressing Tab after `smarthealth --wa`, `smarthealth -d sntr` or
+`smarthealth /dev/sd`. Completion uses local filenames and never runs
+smartctl. The suggested device types and timeouts are examples. You can
+still type any supported value. Completion after `sudo` depends on the
+shell's own sudo completion.
+
+For a standalone binary, run the snippet for your shell as your normal user.
+
+**Bash** with bash-completion
+
+```bash
+dir="${BASH_COMPLETION_USER_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/bash-completion}/completions"
+mkdir -p "$dir"
+smarthealth completion bash > "$dir/smarthealth"
+```
+
+For the current Bash session you can also run `source <(smarthealth completion bash)`.
+
+**Zsh**
+
+```zsh
+mkdir -p ~/.zfunc
+smarthealth completion zsh > ~/.zfunc/_smarthealth
+```
+
+Add `fpath=(~/.zfunc $fpath)` to `~/.zshrc` before your existing `compinit`
+call. If needed, add `autoload -Uz compinit && compinit` just after it.
+
+**Fish**
+
+```fish
+mkdir -p $__fish_config_dir/completions
+smarthealth completion fish > $__fish_config_dir/completions/smarthealth.fish
+```
+
+Start a new shell to load the script. Regenerate manually installed
+scripts after upgrading the standalone binary.
+
 ## What the results mean
 
 * **GOOD** indicates no active issue under the current policy. It can include

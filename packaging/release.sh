@@ -6,10 +6,15 @@ export COPYFILE_DISABLE=1
 umask 022
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
+scripts=internal/cli/completions
 artifacts=()
 for arch in amd64 arm64 armhf i386; do
   root="$work/$arch"
   mkdir -p "$root"/{DEBIAN,usr/bin,usr/share/man/man1,usr/share/doc/smarthealth}
+  mkdir -p "$root/usr/share"/{bash-completion/completions,zsh/vendor-completions,fish/vendor_completions.d}
+  install -m644 "$scripts/smarthealth.bash" "$root/usr/share/bash-completion/completions/smarthealth"
+  install -m644 "$scripts/_smarthealth" "$root/usr/share/zsh/vendor-completions/"
+  install -m644 "$scripts/smarthealth.fish" "$root/usr/share/fish/vendor_completions.d/"
   install -m755 "dist/$arch/smarthealth" "$root/usr/bin/"
   { cat LICENSE; echo; cat THIRD_PARTY_NOTICES; } > "$root/usr/share/doc/smarthealth/copyright"
   gzip -n -9 -c man/smarthealth.1 > "$root/usr/share/man/man1/smarthealth.1.gz"

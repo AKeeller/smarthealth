@@ -24,10 +24,14 @@ jobs:
       - name: Smoke test Debian install, upgrade and removal
         run: |
           sudo apt-get update
-          sudo apt-get install -y ./dist/smarthealth_0.1.0_amd64.deb
+          sudo apt-get install -y bash-completion fish zsh ./dist/smarthealth_0.1.0_amd64.deb
           smarthealth --version | grep -F '0.1.0'
           make packages VERSION=0.1.1
           sudo dpkg -i dist/smarthealth_0.1.1_amd64.deb
           test "$(dpkg-query -W -f='${Version}' smarthealth)" = 0.1.1
+          bash packaging/check-completions.sh
           sudo dpkg --remove smarthealth
+          test ! -e /usr/share/bash-completion/completions/smarthealth
+          test ! -e /usr/share/zsh/vendor-completions/_smarthealth
+          test ! -e /usr/share/fish/vendor_completions.d/smarthealth.fish
           test ! -e /usr/bin/smarthealth
