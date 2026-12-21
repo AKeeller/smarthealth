@@ -15,7 +15,9 @@ import (
 )
 
 const usage = `Usage: smarthealth [options] [/dev/device ...]
+       smarthealth completion {bash|zsh|fish}
 
+Use completion to print a shell script.
 Read SMART data once. With no paths, discover devices using smartctl.
 
   -d, --device-type TYPE  Override smartctl type for explicit devices
@@ -43,6 +45,9 @@ type output struct {
 }
 
 func (a App) Run(ctx context.Context, args []string) int {
+	if len(args) > 0 && args[0] == "completion" {
+		return a.completion(args[1:])
+	}
 	t := a.Terminal
 	flags := flag.NewFlagSet("smarthealth", flag.ContinueOnError)
 	flags.SetOutput(a.Err)

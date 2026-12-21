@@ -1,0 +1,30 @@
+#compdef smarthealth
+
+if [[ $words[2] == completion && CURRENT -gt 2 ]]; then
+    (( CURRENT == 3 )) && _values 'shell' bash zsh fish
+    return
+fi
+if (( CURRENT == 2 )) && [[ -z $PREFIX || $PREFIX == c* ]]; then
+    _describe 'command' '("completion:Print a shell completion script")'
+    [[ -n $PREFIX ]] && return
+fi
+local context state state_descr line
+typeset -A opt_args
+_arguments -S -A '-*' \
+    '(-d --device-type)'{-d,--device-type}'=[Override device type]:type:(auto ata sat scsi nvme sntasmedia sntjmicron sntrealtek)' \
+    '(-s --summary -w --warnings-only -a --all --json)'{-s,--summary}'[Show compact overview]' \
+    '(-s --summary -w --warnings-only)'{-w,--warnings-only}'[Show problematic attributes]' \
+    '(-s --summary -a --all)'{-a,--all}'[Include supplementary attributes]' \
+    '(-s --summary --json)--json[Output JSON]' \
+    '--no-color[Disable terminal colors]' \
+    '--timeout=[Set per-command timeout]:duration:(5s 10s 30s 1m 2m)' \
+    '(- *)'{-h,--help}'[Show help]' \
+    '(- *)'{-v,--version}'[Show version]' \
+    '*:device:->device' && return
+if [[ $state == device ]]; then
+    if [[ $PREFIX == /dev/* ]]; then
+        _files
+    else
+        compadd -S '' /dev/
+    fi
+fi
