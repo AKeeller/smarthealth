@@ -69,14 +69,15 @@ func TestMarkdownEscapesExternalText(t *testing.T) {
 		Health: health.Unknown, Diagnostics: health.Partial,
 		Attributes: []health.Attribute{{
 			Name: "a\\|b", Value: "\x60value\x60", Status: health.Unknown,
-			Interpretation: "![image](https://example.org)\r\n| @name |",
+			Interpretation: "![image](https://example.org)\r\n| @name | www.example.org user@example.org",
 		}},
 		Recommendations: []string{"- [x] **fake**"},
 	}
 	got := markdownReport(t, Terminal{}, []health.Report{r}, "failure\n# injected")
 	for _, want := range []string{
-		"## /dev/a\\| &#35; fake", "SSD &lt;b&gt; &amp; café", "a&#92;\\|b", "&#96;value&#96;",
-		"!\\[image\\](https&#58;//example.org)", "&#64;name", "\\[x\\] \\*\\*fake\\*\\*", "failure &#35; injected",
+		"## /dev/a\\| \\# fake", "SSD &lt;b&gt; &amp; café", "a&#92;\\|b", "&#96;value&#96;",
+		"!\\[image\\](https\\://example.org)", "\\@name", "www\\.example.org", "user\\@example.org",
+		"\\[x\\] \\*\\*fake\\*\\*", "failure \\# injected",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("missing %q in\n%s", want, got)
@@ -85,4 +86,22 @@ func TestMarkdownEscapesExternalText(t *testing.T) {
 	if strings.ContainsAny(got, "\033\r") || strings.Count(got, "\n#") != 2 {
 		t.Fatal(got)
 	}
+}
+
+func FuzzMarkdownText(f *testing.F) {
+	f.Add("a\\|b\n# heading\r\n| extra | row |")
+	f.Add("\x1b[31m<café> \x60code\x60 [link](https://example.org)")
+	f.Add("SSD 870 QVO 8TB")
+	f.Fuzz(func(t *testing.T, raw string) {
+		got := markdownText(raw)
+		if strings.ContainsAny(got, "\n\r\t\x00\x1b<>\x60") {
+			t.Fatalf("unsafe cell %q", got)
+		}
+		// A backslash from a capture must not cancel the escape on a pipe.
+		for i, r := range got {
+			if r == '|' && (i == 0 || got[i-1] != '\\' || i >= 2 && got[i-2] == '\\') {
+				t.Fatalf("unescaped table separator in %q", got)
+			}
+		}
+	})
 }
