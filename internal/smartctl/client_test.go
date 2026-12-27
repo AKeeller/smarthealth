@@ -31,6 +31,19 @@ func TestScanRead(t *testing.T) {
 		}
 	}
 }
+
+func TestScanKeepsDevicesAroundInvalidEntries(t *testing.T) {
+	for _, invalid := range []string{`null`, `"not an object"`, `{"name":"bad-path"}`} {
+		c := Client{Timeout: time.Second, Run: func(context.Context, ...string) ([]byte, int, error) {
+			return []byte(`{"devices":[{"name":"/dev/a"},` + invalid + `,{"name":"/dev/b","type":"sat"}]}`), 0, nil
+		}}
+		devices, err := c.Scan(t.Context())
+		if err == nil || len(devices) != 2 || devices[0].Path != "/dev/a" || devices[1] != (Device{"/dev/b", "sat"}) {
+			t.Errorf("entry %s: devices %v, error %v", invalid, devices, err)
+		}
+	}
+}
+
 func TestErrors(t *testing.T) {
 	for _, raw := range []string{"", "null", "[]", "{}", "{", "{}{}"} {
 		if _, err := Decode([]byte(raw)); err == nil {

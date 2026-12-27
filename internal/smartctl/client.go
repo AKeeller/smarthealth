@@ -65,11 +65,15 @@ func (c Client) query(parent context.Context, args ...string) (Object, int, erro
 }
 func (c Client) Scan(ctx context.Context) ([]Device, error) {
 	o, status, err := c.query(ctx, "--scan-open", "-j")
-	var devices []Device
-	for _, d := range o.Rows("devices") {
+	// Rows skips non-objects, but a skipped device makes the scan incomplete.
+	entries, _ := o["devices"].([]any)
+	devices := make([]Device, 0, len(entries))
+	for _, entry := range entries {
+		fields, _ := entry.(map[string]any)
+		d := Object(fields)
 		if path := d.Text("name"); strings.HasPrefix(path, "/dev/") {
 			devices = append(devices, Device{path, d.Text("type")})
-		} else {
+		} else if err == nil {
 			err = errors.New("invalid scan entry")
 		}
 	}

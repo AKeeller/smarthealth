@@ -1,11 +1,12 @@
 # JSON interface, schema 1
 
 `smarthealth --json` emits one object. Invalid CLI arguments produce a usage
-error on stderr. A scan failure can leave an empty devices array. Inspections
-that fail still have an entry. If collection stops before all devices are
-inspected, `scan_error` reports the interruption and `devices` contains only
-the attempted devices. Consumers should check the process exit code and then
-examine all devices.
+error on stderr. A scan failure can leave an empty devices array. Malformed
+scan entries set `scan_error` and valid devices are still inspected.
+Inspections that fail still have an entry. If collection stops before all
+devices are inspected, `scan_error` reports the interruption and `devices`
+contains only the attempted devices. Consumers should check the process exit
+code and then examine all devices.
 
 A typical empty scan response is
 
