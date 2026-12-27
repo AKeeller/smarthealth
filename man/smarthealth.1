@@ -25,6 +25,15 @@ Offline analysis never runs smartctl or accesses the recorded device.
 Omit device arguments and the device type override.
 Scan listings and smarthealth JSON reports are invalid input.
 .TP
+.B \-\-since FILE
+Show average daily SSD writes since an earlier raw smartctl capture.
+Supply one current device or use
+.BR \-\-from-file .
+Only one file may use stdin.
+This option requires detailed text or JSON without warning filters.
+If the drives, timestamps or counters cannot be compared, a diagnostic
+on stderr explains why. The current assessment and exit code are unchanged.
+.TP
 .BR \-d ", " \-\-device-type " TYPE"
 Override smartctl device type for all explicit paths,
 for example sat or sntrealtek.

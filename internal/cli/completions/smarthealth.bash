@@ -2,7 +2,7 @@ _smarthealth() {
     local cur=${COMP_WORDS[COMP_CWORD]} prev=${COMP_WORDS[COMP_CWORD-1]}
     local types='auto ata sat scsi nvme sntasmedia sntjmicron sntrealtek'
     local times='5s 10s 30s 1m 2m' choices='' prefix='' item word i
-    local summary=0 filters=0 paths=0 offline=0 typed=0
+    local summary=0 filters=0 warnings=0 paths=0 offline=0 typed=0 since=0
     COMPREPLY=()
     if [[ ${COMP_WORDS[1]} == completion && $COMP_CWORD -gt 1 ]]; then
         (( COMP_CWORD == 2 )) || return 0
@@ -12,10 +12,12 @@ _smarthealth() {
             word=${COMP_WORDS[i]}
             case $word in
                 --from-file|--from-file=*) offline=1 ;;
+                --since|--since=*) since=1 ;;
                 -d|--device-type|-d=*|--device-type=*) typed=1 ;;
                 --|/dev/*) paths=1; break ;;
                 -s|--summary) summary=1 ;;
-                -w|--warnings-only|-a|--all|--json) filters=1 ;;
+                -w|--warnings-only) filters=1; warnings=1 ;;
+                -a|--all|--json) filters=1 ;;
                 -h|--help|-v|--version) return 0 ;;
             esac
         done
@@ -31,7 +33,7 @@ _smarthealth() {
                 cur=${cur#*=}
             fi
             case $prev in
-                --from-file)
+                --from-file|--since)
                     compopt -o filenames 2>/dev/null || true
                     if [[ -z $cur || $cur == - ]]; then COMPREPLY+=("${prefix}-"); fi
                     while IFS= read -r item; do COMPREPLY+=("$prefix$item"); done < <(compgen -f -- "$cur")
@@ -43,8 +45,10 @@ _smarthealth() {
                     choices='--timeout --fahrenheit --no-color -h --help -v --version'
                     if (( ! offline && ! typed )); then choices+=' --from-file'; fi
                     if (( ! offline )); then choices+=' -d --device-type /dev/'; fi
-                    if (( ! filters )); then choices+=' -s --summary'; fi
-                    if (( ! summary )); then choices+=' -a --all -w --warnings-only --json'; fi
+                    if (( ! since && ! summary && ! warnings )); then choices+=' --since'; fi
+                    if (( ! filters && ! since )); then choices+=' -s --summary'; fi
+                    if (( ! summary && ! since )); then choices+=' -w --warnings-only'; fi
+                    if (( ! summary )); then choices+=' -a --all --json'; fi
                     if (( COMP_CWORD == 1 )); then choices+=' completion'; fi
                     ;;
             esac

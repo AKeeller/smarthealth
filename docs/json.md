@@ -50,6 +50,13 @@ Optional NVMe sensor findings use IDs `temperature_sensor_1` through
 integer in °C with status INFO. The top-level `temperature_celsius` remains
 the composite reading.
 
+With `--since FILE`, a successful comparison adds the `daily_writes`
+attribute (INFO, unit `bytes/day`). Its integer value is the average
+increase in host writes per 24 hours, rounded to the nearest byte.
+If the rate is unavailable, the attribute is omitted and stderr explains
+why. Only the current device appears in `devices`. Matching identifiers
+and timestamps stay out of the report.
+
 For example, one attribute in the recorded NVMe fixture is
 
 ```json

@@ -126,6 +126,8 @@ func (t Terminal) value(a health.Attribute) string {
 	switch a.Unit {
 	case "bytes":
 		return bytes(n)
+	case "bytes/day":
+		return bytes(n) + "/day"
 	case "mask":
 		return fmt.Sprintf("0x%02X", int(n))
 	case "min":

@@ -23,6 +23,7 @@ Use completion to print a shell script.
 Read SMART data once. With no input, discover devices using smartctl.
 
       --from-file FILE    Analyze saved smartctl JSON offline (- for stdin)
+      --since FILE        Average daily SSD writes since an earlier capture
   -d, --device-type TYPE  Override smartctl type for explicit devices
   -s, --summary           One compact overview
   -w, --warnings-only     Only problematic attributes
@@ -65,7 +66,7 @@ func (a App) Run(ctx context.Context, args []string) int {
 	flags := flag.NewFlagSet("smarthealth", flag.ContinueOnError)
 	flags.SetOutput(a.Err)
 	flags.Usage = func() { fmt.Fprint(a.Err, usage) }
-	var kind, fromFile string
+	var kind, fromFile, since string
 	var machine, noColor, help, version bool
 	for key, target := range map[string]*bool{
 		"s": &t.Summary, "summary": &t.Summary,
@@ -78,6 +79,7 @@ func (a App) Run(ctx context.Context, args []string) int {
 		flags.BoolVar(target, key, false, "")
 	}
 	flags.Func("from-file", "", captureFlag(&fromFile))
+	flags.Func("since", "", captureFlag(&since))
 	flags.StringVar(&kind, "d", "", "")
 	flags.StringVar(&kind, "device-type", "", "")
 	flags.DurationVar(&a.Client.Timeout, "timeout", 30*time.Second, "")
@@ -96,25 +98,19 @@ func (a App) Run(ctx context.Context, args []string) int {
 		fmt.Fprintln(a.Err, "Use --from-file without device paths or -d/--device-type.")
 		return 4
 	}
+	if since != "" && (fromFile == "" && flags.NArg() != 1 || t.Summary || t.Warnings) {
+		fmt.Fprintln(a.Err, "Use --since with --from-file or one live device, without --summary or --warnings-only.")
+		return 4
+	}
+	if fromFile == "-" && since == "-" {
+		fmt.Fprintln(a.Err, "Only one capture can use stdin.")
+		return 4
+	}
 	if a.Client.Timeout <= 0 || kind != "" && flags.NArg() == 0 || t.Summary && (machine || t.Warnings || t.All) {
 		fmt.Fprintln(a.Err, "Use a positive timeout, supply paths with -d, and use --summary separately from output filters or JSON.")
 		return 4
 	}
 	t.Color = t.Color && !noColor
-	if fromFile != "" {
-		saved, err := a.readCapture(ctx, fromFile)
-		if err != nil {
-			if ctx.Err() != nil {
-				return a.report(t, machine, []health.Report{}, ctx.Err())
-			}
-			fmt.Fprintln(a.Err, "--from-file:", render.Sanitize(err.Error()))
-			return 4
-		}
-		r := health.Analyze(saved, health.DefaultPolicy())
-		return a.report(t, machine, []health.Report{r}, nil)
-	}
-	// ATA Device Statistics only supply informational host I/O totals.
-	a.Client.SkipATAStatistics = t.Summary || t.Warnings
 	var devices []smartctl.Device
 	for _, path := range flags.Args() {
 		if !strings.HasPrefix(path, "/dev/") {
@@ -123,6 +119,42 @@ func (a App) Run(ctx context.Context, args []string) int {
 		}
 		devices = append(devices, smartctl.Device{Path: path, Type: kind})
 	}
+	var saved, previous smartctl.Result
+	for _, file := range []struct {
+		flag, path string
+		dst        *smartctl.Result
+	}{
+		{"--from-file", fromFile, &saved},
+		{"--since", since, &previous},
+	} {
+		if file.path == "" {
+			continue
+		}
+		capture, err := a.readCapture(ctx, file.path)
+		if err != nil {
+			if ctx.Err() != nil {
+				return a.report(t, machine, []health.Report{}, ctx.Err())
+			}
+			fmt.Fprintf(a.Err, "%s: %s\n", file.flag, render.Sanitize(err.Error()))
+			return 4
+		}
+		*file.dst = capture
+	}
+	analyze := func(current smartctl.Result) health.Report {
+		if since == "" {
+			return health.Analyze(current, health.DefaultPolicy())
+		}
+		r, err := health.AnalyzeSince(current, previous, health.DefaultPolicy())
+		if err != nil {
+			fmt.Fprintf(a.Err, "Daily writes unavailable (%v).\n", err)
+		}
+		return r
+	}
+	if fromFile != "" {
+		return a.report(t, machine, []health.Report{analyze(saved)}, nil)
+	}
+	// ATA Device Statistics only supply informational host I/O totals.
+	a.Client.SkipATAStatistics = t.Summary || t.Warnings
 	var scanErr error
 	if len(devices) == 0 {
 		devices, scanErr = a.Client.Scan(ctx)
@@ -133,7 +165,7 @@ func (a App) Run(ctx context.Context, args []string) int {
 			scanErr = errors.Join(scanErr, fmt.Errorf("inspected %d of %d devices: %w", i, len(devices), err))
 			break
 		}
-		reports = append(reports, health.Analyze(a.Client.Read(ctx, d), health.DefaultPolicy()))
+		reports = append(reports, analyze(a.Client.Read(ctx, d)))
 	}
 	return a.report(t, machine, reports, scanErr)
 }

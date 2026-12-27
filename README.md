@@ -143,6 +143,28 @@ by `smarthealth --json` are rejected. Omit device paths and `-d` in offline
 mode. Missing optional logs stay missing. A partial capture can still show
 actionable findings, even when smartctl recorded a command failure.
 
+## Average daily SSD writes
+
+Use `--since` with an earlier raw smartctl capture and either a later capture
+or one explicit live device. One of the files can be `-` for stdin.
+
+```sh
+smarthealth --from-file today.json --since last-week.json
+sudo smarthealth --since last-week.json /dev/nvme0
+```
+
+The **Daily writes** row shows the increase in lifetime host writes per
+24 hours of elapsed time. The captures need timestamps, matching drive
+identifiers and comparable counters. Use the same capture options each time.
+For SATA SSDs that support Device Statistics, include page 1 with
+`sudo smartctl -a -l devstat,1 -j /dev/sda > disk.json`.
+
+If a rate cannot be established, smarthealth explains why on stderr and
+still reports the current disk's health. Only the current capture affects
+the grade and exit code. Use detailed text or `--json` with `--since`.
+`--summary` and `--warnings-only` omit usage statistics and cannot be combined
+with `--since`.
+
 ## Shell completion
 
 Debian packages install completion for Bash, Zsh and Fish. Start a new
@@ -229,8 +251,7 @@ a disk, try the explicit device and its documented type.
 Some controllers filter SMART logs. Hardware RAID, legacy interfaces, eMMC
 and SD cards have no dedicated support. ATA vendor encodings vary. Unknown
 values are available for inspection without guessing a lifetime percentage.
-No background service, stored history, trend analysis or automatic repairs
-are included.
+Smarthealth runs once, stores no history and performs no automatic repairs.
 
 ## Build and contribute
 
