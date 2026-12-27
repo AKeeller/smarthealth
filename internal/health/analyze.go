@@ -95,25 +95,31 @@ func Analyze(in smartctl.Result, p Policy) Report {
 
 func (r *Report) tests(o smartctl.Object) {
 	var rows []smartctl.Object
+	var running bool
 	switch r.Protocol {
 	case "NVMe":
 		log := o.Child("nvme_self_test_log")
-		if op, ok := log.Child("current_self_test_operation").Int("value"); ok && op > 0 {
-			r.add("test_running", "Current self-test", "diagnostics", "Running", "", Unknown, "Await completion")
-		}
+		op, ok := log.Child("current_self_test_operation").Int("value")
+		running = ok && op > 0
 		rows = log.Rows("table")
 	case "ATA":
+		status, ok := o.Child("ata_smart_data").Child("self_test").Child("status").Int("value")
+		running = ok && status>>4 == 15
 		log := o.Child("ata_smart_self_test_log")
 		rows = log.Child("extended").Rows("table")
 		if len(rows) == 0 {
 			rows = log.Child("standard").Rows("table")
 		}
 	case "SCSI":
+		running = o.Child("scsi_self_test_status")["in_progress"] == true
 		for i := range 20 {
 			if row := o.Child(fmt.Sprintf("scsi_self_test_%d", i)); row != nil {
 				rows = append(rows, row)
 			}
 		}
+	}
+	if running {
+		r.add("test_running", "Current self-test", "diagnostics", "Running", "", Unknown, "Await completion")
 	}
 	success := false
 	for i, row := range rows {
@@ -161,7 +167,7 @@ func (r *Report) tests(o smartctl.Object) {
 			if status == Warning {
 				r.advise("Verify backups and investigate the latest self-test failure.")
 			}
-			if status == Unknown && code != 15 {
+			if status == Unknown && code != 15 && !running {
 				r.advise(manual)
 			}
 		}
