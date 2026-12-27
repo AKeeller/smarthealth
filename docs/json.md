@@ -45,6 +45,11 @@ warning that does not change overall health. Use protocol and id together.
 ATA IDs alone cannot determine semantics across models. Presentation text may
 change. Ignore unknown fields and reject unsupported schema versions.
 
+Optional NVMe sensor findings use IDs `temperature_sensor_1` through
+`temperature_sensor_8`. A missing slot leaves a gap. Each reading is an
+integer in °C with status INFO. The top-level `temperature_celsius` remains
+the composite reading.
+
 For example, one attribute in the recorded NVMe fixture is
 
 ```json

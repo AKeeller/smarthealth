@@ -3,8 +3,10 @@ package health
 import (
 	"encoding/json"
 	"math/big"
-	"smarthealth/internal/smartctl"
+	"strconv"
 	"strings"
+
+	"smarthealth/internal/smartctl"
 )
 
 func (r *Report) criticalBits(n int64) {
@@ -132,5 +134,22 @@ func (r *Report) nvme(o smartctl.Object, p Policy) bool {
 			r.detail()
 		}
 	}
+	r.nvmeSensors(log)
 	return ok && s && l && u && media
+}
+
+// smartctl indexes the eight optional NVMe sensors by slot. A gap does not
+// renumber the remaining sensors or affect the composite temperature grade.
+func (r *Report) nvmeSensors(log smartctl.Object) {
+	sensors, _ := log["temperature_sensors"].([]any)
+	for i, value := range sensors[:min(len(sensors), 8)] {
+		n, _ := value.(json.Number)
+		c, err := n.Int64()
+		if err != nil || !validTemperature(c) {
+			continue
+		}
+		slot := strconv.Itoa(i + 1)
+		r.add("temperature_sensor_"+slot, "Temperature sensor "+slot, "thermal", c, "°C", Info, "Individual NVMe sensor")
+		r.detail()
+	}
 }

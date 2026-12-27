@@ -149,6 +149,8 @@ func (r *Report) wear(used int64, p Policy) {
 	}
 }
 
+func validTemperature(c int64) bool { return c >= -100 && c <= 200 }
+
 func (r *Report) thermal(o smartctl.Object, p Policy) {
 	t := o.Child("temperature")
 	current, ok := t.Int("current")
@@ -160,7 +162,7 @@ func (r *Report) thermal(o smartctl.Object, p Policy) {
 			current, ok = o.Child("nvme_smart_health_information_log").Int("temperature")
 		}
 	}
-	if !ok || current < -100 || current > 200 {
+	if !ok || !validTemperature(current) {
 		r.missing("temperature", "Temperature", "No valid current reading")
 		return
 	}

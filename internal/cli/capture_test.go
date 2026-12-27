@@ -100,6 +100,36 @@ func TestOfflineNoOptionalQuery(t *testing.T) {
 	}
 }
 
+func TestOfflineNVMeSensors(t *testing.T) {
+	run := func(flags ...string) string {
+		t.Helper()
+		got := runCLI(t, App{}, append([]string{"--from-file", "../../testdata/fixtures/rtl9210b.json"}, flags...)...)
+		if got.code != 0 || got.stderr != "" {
+			t.Fatal(got)
+		}
+		return got.out
+	}
+	if text := run("--all", "--fahrenheit"); !strings.Contains(text, "100°F") ||
+		!strings.Contains(text, "120°F") || strings.Contains(text, "°C") {
+		t.Fatal(text)
+	}
+	for _, text := range []string{run(), run("--summary"), run("--warnings-only"), run("--json", "-w")} {
+		if strings.Contains(text, "Temperature sensor") || strings.Contains(text, "temperature_sensor_") {
+			t.Fatal(text)
+		}
+	}
+	var report output
+	if err := json.Unmarshal([]byte(run("--json", "--fahrenheit")), &report); err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range report.Devices[0].Attributes {
+		if a.ID == "temperature_sensor_1" && a.Value == float64(49) && a.Unit == "°C" && a.Status == "INFO" {
+			return
+		}
+	}
+	t.Fatal("missing Celsius sensor", report)
+}
+
 func TestInvalidOfflineInputNeverScans(t *testing.T) {
 	for _, tc := range []struct{ args, data, hint string }{
 		{"--from-file", "", "argument"},

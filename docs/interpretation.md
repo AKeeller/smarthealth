@@ -94,6 +94,13 @@ cannot date an event or establish a trend.
 
 ## Temperature
 
+The NVMe composite reading determines thermal status.
+[smartctl's NVMe log](https://github.com/smartmontools/smartmontools/blob/main/src/nvmeprint.cpp)
+can also contain up to eight numbered temperature sensors. Preserve their
+positions, including gaps and equal values. A valid integer reading from
+−100°C to 200°C is informational. Missing or invalid optional readings leave
+coverage unchanged. An individual sensor cannot replace a missing composite.
+
 Device limits take priority, using smartctl Celsius fields including
 `temperature.op_limit_max`, `critical_limit_max`, SCSI `drive_trip` and
 `nvme_composite_temperature_threshold`. At or above a limit triggers its
