@@ -1,7 +1,9 @@
 package health
 
 import (
+	"fmt"
 	"slices"
+	"strings"
 	"testing"
 
 	"smarthealth/internal/smartctl"
@@ -29,6 +31,40 @@ func TestSelfTestResults(t *testing.T) {
 		if a.Status != tc.want || (r.Health == Warning) != (tc.want == Warning) || (a.Value == "Failed") != (tc.want == Warning) {
 			t.Errorf("%s %s: %+v", tc.protocol, tc.log, r)
 		}
+	}
+}
+
+func TestNewestPassedSelfTest(t *testing.T) {
+	o, err := smartctl.Decode([]byte(`{
+		"scsi_self_test_0":{"result":{"value":5},"power_on_time":{"hours":400}},
+		"scsi_self_test_1":{"result":{"value":1},"power_on_time":{"hours":300}},
+		"scsi_self_test_2":{"result":{"value":0},"power_on_time":{"hours":200}},
+		"scsi_self_test_3":{"result":{"value":0},"power_on_time":{"hours":100}}
+	}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := Report{Protocol: "SCSI", Health: Good}
+	r.tests(o)
+	if len(r.Attributes) != 2 || r.Health != Warning ||
+		!strings.Contains(get(t, r, "last_attempt").Interpretation, "400 h") ||
+		!strings.Contains(get(t, r, "last_success").Interpretation, "200 h") {
+		t.Fatal(r)
+	}
+}
+
+func BenchmarkSCSISelfTestHistory(b *testing.B) {
+	o, err := smartctl.Decode([]byte(`{"scsi_self_test_0":{"code":{"string":"Short"},"result":{"value":0},"power_on_time":{"hours":100}}}`))
+	if err != nil {
+		b.Fatal(err)
+	}
+	for i := 1; i < 20; i++ {
+		o[fmt.Sprintf("scsi_self_test_%d", i)] = o["scsi_self_test_0"]
+	}
+	b.ReportAllocs()
+	for b.Loop() {
+		r := Report{Protocol: "SCSI"}
+		r.tests(o)
 	}
 }
 

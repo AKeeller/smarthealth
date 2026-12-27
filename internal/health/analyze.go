@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 
 	"smarthealth/internal/smartctl"
@@ -129,8 +130,10 @@ func (r *Report) tests(o smartctl.Object) {
 		}
 	case "SCSI":
 		running = o.Child("scsi_self_test_status")["in_progress"] == true
-		for i := range 20 {
-			if row := o.Child(fmt.Sprintf("scsi_self_test_%d", i)); row != nil {
+		const maxTests = 20
+		rows = make([]smartctl.Object, 0, maxTests)
+		for i := range maxTests {
+			if row := o.Child("scsi_self_test_" + strconv.Itoa(i)); row != nil {
 				rows = append(rows, row)
 			}
 		}
@@ -138,7 +141,6 @@ func (r *Report) tests(o smartctl.Object) {
 	if running {
 		r.add("test_running", "Current self-test", "diagnostics", "Running", "", Unknown, "Await completion")
 	}
-	success := false
 	for i, row := range rows {
 		kind, res := row.Child("type"), row.Child("status")
 		switch r.Protocol {
@@ -147,12 +149,16 @@ func (r *Report) tests(o smartctl.Object) {
 		case "SCSI":
 			kind, res = row.Child("code"), row.Child("result")
 		}
-		label := cmp.Or(kind.Text("string"), "Self-test")
 		code, ok := res.Int("value")
 		if r.Protocol == "ATA" {
 			ok = ok && code >= 0 && code <= 255
 			code >>= 4
 		}
+		// After the latest attempt, only the first success is reported.
+		if i > 0 && (!ok || code != 0) {
+			continue
+		}
+		label := cmp.Or(kind.Text("string"), "Self-test")
 		status, value := Unknown, "Incomplete"
 		switch {
 		case !ok:
@@ -188,15 +194,15 @@ func (r *Report) tests(o smartctl.Object) {
 				r.advise(manual)
 			}
 		}
-		if !success && status == Good {
-			success = true
+		if status == Good {
 			r.add("last_success", "Last passed test", "diagnostics", label, "", Good, msg)
 			if i == 0 {
 				r.detail()
 			}
+			return
 		}
 	}
-	if len(rows) > 0 && !success {
+	if len(rows) > 0 {
 		r.add("last_success", "Last passed test", "diagnostics", nil, "", Unknown, "No success in available history")
 	}
 }
