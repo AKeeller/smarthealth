@@ -26,6 +26,7 @@ Read SMART data once. With no paths, discover devices using smartctl.
   -w, --warnings-only     Only problematic attributes
   -a, --all               Include supplementary and vendor attributes
       --json              Versioned JSON with all measured attributes
+      --fahrenheit        Use °F for text reports (JSON stays in °C)
       --no-color          Disable terminal colors
       --timeout DURATION  Per-command timeout (default 30s)
   -h, --help              Show this help
@@ -63,7 +64,14 @@ func (a App) Run(ctx context.Context, args []string) int {
 	flags.Usage = func() { fmt.Fprint(a.Err, usage) }
 	var kind string
 	var machine, noColor, help, version bool
-	for key, target := range map[string]*bool{"s": &t.Summary, "summary": &t.Summary, "w": &t.Warnings, "warnings-only": &t.Warnings, "a": &t.All, "all": &t.All, "json": &machine, "no-color": &noColor, "version": &version, "v": &version, "help": &help, "h": &help} {
+	for key, target := range map[string]*bool{
+		"s": &t.Summary, "summary": &t.Summary,
+		"w": &t.Warnings, "warnings-only": &t.Warnings,
+		"a": &t.All, "all": &t.All,
+		"json": &machine, "fahrenheit": &t.Fahrenheit, "no-color": &noColor,
+		"version": &version, "v": &version,
+		"help": &help, "h": &help,
+	} {
 		flags.BoolVar(target, key, false, "")
 	}
 	flags.StringVar(&kind, "d", "", "")

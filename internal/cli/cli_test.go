@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"os"
 	"smarthealth/internal/smartctl"
@@ -93,6 +94,42 @@ func TestApp(t *testing.T) {
 		if strings.Contains(tc.args, "--warnings") && strings.Contains(s, "SMART health") {
 			t.Error(s)
 		}
+	}
+}
+
+func TestFahrenheit(t *testing.T) {
+	for _, tc := range []struct {
+		current, flag, want string
+		code                int
+	}{
+		{"51", "--summary", "124°F", 0},
+		{"54", "--warnings-only", "At or above device warning limit (129°F)", 1},
+		{"62", "--all", "At or above device critical limit (144°F)", 2},
+		{"null", "--no-color", "No valid current reading", 3},
+	} {
+		t.Run(tc.flag, func(t *testing.T) {
+			raw := fmt.Appendf(nil, `{"device":{"protocol":"ATA"},"rotation_rate":0,"smart_status":{"passed":true},
+				"temperature":{"current":%s,"op_limit_max":54,"critical_limit_max":62},
+				"ata_smart_attributes":{"table":[{"id":5,"name":"Reallocated_Sector_Ct","raw":{"value":0}}]}}`, tc.current)
+			run := func(flags ...string) string {
+				t.Helper()
+				var out, stderr strings.Builder
+				app := App{Err: &stderr}
+				app.Terminal.Out = &out
+				app.Client.Run = func(context.Context, ...string) ([]byte, int, error) { return raw, 0, nil }
+				if code := app.Run(t.Context(), append(flags, "/dev/a")); code != tc.code || stderr.Len() != 0 {
+					t.Fatalf("exit %d, stdout %q, stderr %q", code, out.String(), stderr.String())
+				}
+				return out.String()
+			}
+			got := run("--fahrenheit", tc.flag)
+			if !strings.Contains(got, tc.want) || strings.Contains(got, "°C") || tc.current == "null" && strings.Contains(got, "°F") {
+				t.Fatal(got)
+			}
+			if run("--json", "--fahrenheit") != run("--json") {
+				t.Error("--fahrenheit changed the JSON report")
+			}
+		})
 	}
 }
 

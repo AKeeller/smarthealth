@@ -86,6 +86,7 @@ sudo smarthealth                           # discover accessible disks
 sudo smarthealth /dev/sda
 sudo smarthealth /dev/sda /dev/nvme0
 sudo smarthealth --summary                 # LEFT is estimated NVMe endurance
+sudo smarthealth --fahrenheit /dev/sda     # show readings and limits in °F
 sudo smarthealth --warnings-only           # warnings, critical and unknown
 sudo smarthealth --all                     # include unclassified ATA values
 sudo smarthealth --no-color
@@ -99,6 +100,10 @@ warnings-only. DATA summarizes core diagnostic coverage as FULL, PART or NONE.
 Default timeout is 30 seconds per scan or disk. Run without sudo
 when you have device access. The program never invokes sudo, starts a test
 or changes drive settings. Reading a disk may wake it.
+
+Text reports use Celsius by default. Add `--fahrenheit` to show temperatures
+and limits rounded to the nearest whole degree Fahrenheit. This works with
+`--summary`, `--warnings-only` and `--all`. JSON always uses Celsius.
 
 Color is automatic on interactive terminals. Set `NO_COLOR` or pass
 `--no-color` to disable it. Redirected output is plain text. Reports exclude

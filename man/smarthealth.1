@@ -1,4 +1,4 @@
-.TH SMARTHEALTH 1 "December 20, 2026" "smarthealth" "User Commands"
+.TH SMARTHEALTH 1 "December 27, 2026" "smarthealth" "User Commands"
 .SH NAME
 smarthealth \- assess disk health from smartctl JSON
 .SH SYNOPSIS
@@ -20,7 +20,8 @@ for example sat or sntrealtek.
 .TP
 .BR \-s ", " \-\-summary
 Compact overview. DATA shows FULL, PART or NONE for core coverage.
-Terminal output and diagnostics replace control characters in device paths with spaces.
+Terminal output and diagnostics replace control characters in device paths
+with spaces.
 Use separately from JSON, all and warnings-only.
 .TP
 .BR \-w ", " \-\-warnings-only
@@ -31,6 +32,10 @@ Include supplementary and vendor attributes.
 .TP
 .B \-\-json
 Print schema version 1 JSON including supplementary attributes.
+.TP
+.B \-\-fahrenheit
+Round temperatures and limits in text reports to the nearest whole degree
+Fahrenheit. The default is Celsius. Assessments and JSON always use Celsius.
 .TP
 .B \-\-no-color
 Disable colors. NO_COLOR and redirected output also disable colors.

@@ -16,6 +16,7 @@ _arguments -S -A '-*' \
     '(-s --summary -w --warnings-only)'{-w,--warnings-only}'[Show problematic attributes]' \
     '(-s --summary -a --all)'{-a,--all}'[Include supplementary attributes]' \
     '(-s --summary --json)--json[Output JSON]' \
+    '--fahrenheit[Use Fahrenheit for text reports]' \
     '--no-color[Disable terminal colors]' \
     '--timeout=[Set per-command timeout]:duration:(5s 10s 30s 1m 2m)' \
     '(- *)'{-h,--help}'[Show help]' \

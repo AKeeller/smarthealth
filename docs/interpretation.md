@@ -97,6 +97,11 @@ screening choices to prompt cooling checks, not rated limits. We allow
 higher controller temperatures for NVMe. A fallback critical limit at or
 below a device warning is suppressed. Consult the drive's own data sheet.
 
+The assessment compares readings and limits in Celsius. With `--fahrenheit`,
+text reports convert both to the nearest whole degree Fahrenheit after
+assessment. For example, 37°C displays as 99°F and a 70°C limit as 158°F.
+The health grade, exit code and JSON report stay the same.
+
 ## SATA HDDs and SSDs
 
 SATA uses ATA commands, including through many SAT bridges. We match both ID

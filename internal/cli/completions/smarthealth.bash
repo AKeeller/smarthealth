@@ -32,7 +32,7 @@ _smarthealth() {
                 -d|--device-type) choices=$types ;;
                 --timeout) choices=$times ;;
                 *)
-                    choices='-d --device-type --timeout --no-color -h --help -v --version'
+                    choices='-d --device-type --timeout --fahrenheit --no-color -h --help -v --version'
                     if (( ! filters )); then choices+=' -s --summary'; fi
                     if (( ! summary )); then choices+=' -a --all -w --warnings-only --json'; fi
                     if (( COMP_CWORD == 1 )); then choices+=' completion'; fi
