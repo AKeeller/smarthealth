@@ -48,8 +48,13 @@ func TestRecordedCommandFailures(t *testing.T) {
 func TestCaptureWithoutDeviceName(t *testing.T) {
 	for _, raw := range []string{
 		`{"smart_support":{"available":false}}`,
+		`{"smart_support":false}`,
 		`{"smartctl":{"exit_status":2}}`,
 		`{"temperature":{"current":0}}`,
+		`{"power_on_time":{"hours":0}}`,
+		`{"power_cycle_count":0}`,
+		`{"scsi_grown_defect_list":0}`,
+		`{"device":"bad label","smart_status":{"passed":false}}`,
 		`{"device":{"name":" ","info_name":"private"}}`,
 	} {
 		saved, err := ParseCapture(strings.NewReader(raw))
@@ -65,8 +70,11 @@ func TestInvalidCapture(t *testing.T) {
 		`{"temperature":{}`: "invalid",
 		`{"device":{}} {}`:  "invalid",
 		`{"other":true}`:    "smartctl -a -j",
-		`{"devices":[],"smartctl":{"exit_status":2}}`: "scan",
-		`{"schema_version":1,"devices":[]}`:           "smarthealth",
+		`{"device":"/dev/sda","health":"GOOD","attributes":[]}`: "smartctl -a -j",
+		`{"temperature":"hot"}`:                                 "smartctl -a -j",
+		`{"model_name":123,"smart_status":true}`:                "smartctl -a -j",
+		`{"devices":[],"smartctl":{"exit_status":2}}`:           "scan",
+		`{"schema_version":1,"devices":[]}`:                     "smarthealth",
 	} {
 		if _, err := ParseCapture(strings.NewReader(raw)); err == nil || !strings.Contains(err.Error(), hint) {
 			t.Errorf("%q: got %v, want %q", raw, err, hint)

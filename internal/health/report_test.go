@@ -1,6 +1,7 @@
 package health
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -126,20 +127,25 @@ func TestExitBits(t *testing.T) {
 }
 func FuzzSnapshot(f *testing.F) {
 	f.Add([]byte(`{"smart_status":{"passed":true}}`))
+	f.Add([]byte(`{"smartctl":{"exit_status":10},"temperature":{"current":0}}`))
+	f.Add([]byte(`{"nvme_smart_health_information_log":{"temperature_sensors":[null,0,49]}}`))
 	for _, name := range []string{"nvme", "realtek", "usb-sata", "worn", "sas"} {
 		f.Add(fixtureBytes(f, name))
 	}
 	f.Fuzz(func(t *testing.T, b []byte) {
-		o, err := smartctl.Decode(b)
+		input, err := smartctl.ParseCapture(bytes.NewReader(b))
 		if err != nil {
 			return
 		}
-		r := Analyze(smartctl.Result{Data: o}, DefaultPolicy())
+		r := Analyze(input, DefaultPolicy())
 		if r.Code() == 0 && (r.Passed == nil || !*r.Passed || r.Temperature == nil || r.Diagnostics != Complete) {
 			t.Fatal("successful exit without complete diagnostics")
 		}
 		if r.Passed != nil && !*r.Passed && r.Code() != 2 {
 			t.Fatal("manufacturer failure lost")
+		}
+		if input.Exit&(8|16) != 0 && r.Code() != 2 {
+			t.Fatal("recorded failure bit lost", input.Exit)
 		}
 		if r.Remaining != nil && (*r.Remaining < 0 || *r.Remaining > 100) {
 			t.Fatal("invalid endurance estimate", *r.Remaining)

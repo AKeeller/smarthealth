@@ -97,17 +97,22 @@ func ParseCapture(r io.Reader) (Result, error) {
 }
 
 func (o Object) hasDeviceData() bool {
+	// Require at least one field with the shape used by smartctl. A device
+	// from a smarthealth report, for example, has a string path here.
 	for _, key := range []string{
-		"device", "smart_status", "smart_support", "temperature", "model_name",
-		"ata_smart_attributes", "ata_smart_self_test_log", "ata_device_statistics",
+		"device", "smart_status", "smart_support", "temperature", "power_on_time",
+		"ata_smart_attributes", "ata_smart_self_test_log", "ata_device_statistics", "ata_smart_error_log",
 		"nvme_smart_health_information_log", "nvme_self_test_log",
-		"scsi_error_counter_log", "scsi_grown_defect_list", "scsi_self_test_0",
+		"scsi_error_counter_log", "scsi_self_test_0",
 	} {
-		if o[key] != nil {
+		if o.Child(key) != nil {
 			return true
 		}
 	}
-	return false
+	_, support := o["smart_support"].(bool)
+	_, cycles := o.Int("power_cycle_count")
+	_, defects := o.Int("scsi_grown_defect_list")
+	return support || cycles || defects || o.Text("model_name") != ""
 }
 
 func (c Client) Scan(ctx context.Context) ([]Device, error) {
