@@ -26,13 +26,18 @@ func TestWear(t *testing.T) {
 	}
 }
 
-func fixture(t testing.TB, name string) smartctl.Object {
+func fixtureBytes(t testing.TB, name string) []byte {
 	t.Helper()
 	b, err := os.ReadFile("../../testdata/fixtures/" + name + ".json")
 	if err != nil {
 		t.Fatal(err)
 	}
-	o, err := smartctl.Decode(b)
+	return b
+}
+
+func fixture(t testing.TB, name string) smartctl.Object {
+	t.Helper()
+	o, err := smartctl.Decode(fixtureBytes(t, name))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -121,9 +126,23 @@ func TestExitBits(t *testing.T) {
 }
 func FuzzSnapshot(f *testing.F) {
 	f.Add([]byte(`{"smart_status":{"passed":true}}`))
+	for _, name := range []string{"nvme", "realtek", "usb-sata", "worn", "sas"} {
+		f.Add(fixtureBytes(f, name))
+	}
 	f.Fuzz(func(t *testing.T, b []byte) {
-		if o, err := smartctl.Decode(b); err == nil {
-			Analyze(smartctl.Result{Data: o}, DefaultPolicy())
+		o, err := smartctl.Decode(b)
+		if err != nil {
+			return
+		}
+		r := Analyze(smartctl.Result{Data: o}, DefaultPolicy())
+		if r.Code() == 0 && (r.Passed == nil || !*r.Passed || r.Temperature == nil || r.Diagnostics != Complete) {
+			t.Fatal("successful exit without complete diagnostics")
+		}
+		if r.Passed != nil && !*r.Passed && r.Code() != 2 {
+			t.Fatal("manufacturer failure lost")
+		}
+		if r.Remaining != nil && (*r.Remaining < 0 || *r.Remaining > 100) {
+			t.Fatal("invalid endurance estimate", *r.Remaining)
 		}
 	})
 }
