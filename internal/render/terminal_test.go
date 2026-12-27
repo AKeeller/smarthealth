@@ -108,6 +108,48 @@ func TestTerminal(t *testing.T) {
 	}
 }
 
+func TestFahrenheit(t *testing.T) {
+	for _, tc := range []struct {
+		fixture, reading, limit string
+	}{
+		{"nvme", "99°F", "Below advisory limit (158°F)"},
+		{"failing", "102°F", "Below advisory limit (122°F)"},
+		{"realtek", "158°F", "At or above advisory warning limit (158°F)"},
+	} {
+		r := fixtureReport(t, tc.fixture)
+		for _, width := range []int{40, 80} {
+			for _, summary := range []bool{false, true} {
+				var buf strings.Builder
+				term := Terminal{Out: &buf, Width: width, Summary: summary, Fahrenheit: true}
+				if err := term.Print([]health.Report{r}); err != nil {
+					t.Fatal(err)
+				}
+				got := buf.String()
+				for line := range strings.SplitSeq(got, "\n") {
+					if len([]rune(line)) > width {
+						t.Fatalf("width %d exceeded by %q", width, line)
+					}
+				}
+				if strings.Contains(got, "°C") || !strings.Contains(got, tc.reading) {
+					t.Fatal(got)
+				}
+				if !summary && (!strings.Contains(strings.Join(strings.Fields(got), " "), tc.limit) || strings.Count(got, "°F") != 3) {
+					t.Fatal(got)
+				}
+			}
+		}
+	}
+}
+
+func TestFahrenheitRounding(t *testing.T) {
+	term := Terminal{Fahrenheit: true}
+	for c, want := range map[int64]string{-40: "-40°F", -19: "-2°F", -18: "0°F", 0: "32°F", 37: "99°F", 38: "100°F"} {
+		if got := term.temperature(c); got != want {
+			t.Errorf("%d°C displayed as %q, want %q", c, got, want)
+		}
+	}
+}
+
 func TestShortLifetimes(t *testing.T) {
 	for hours, expected := range map[int]string{0: "Lifetime operation", 225: "9.4 days", 17532: "2.0 years"} {
 		var b strings.Builder

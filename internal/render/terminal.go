@@ -5,6 +5,7 @@ import (
 	"bufio"
 	"fmt"
 	"io"
+	"math"
 	"strconv"
 	"strings"
 	"unicode"
@@ -17,6 +18,7 @@ type Terminal struct {
 	Out                           io.Writer
 	Width                         int
 	Color, All, Warnings, Summary bool
+	Fahrenheit                    bool
 }
 
 func (t Terminal) paint(s string) string {
@@ -103,7 +105,16 @@ func bytes(n float64) string {
 	}
 	return ""
 }
-func value(a health.Attribute) string {
+
+func (t Terminal) temperature(c int64) string {
+	if t.Fahrenheit {
+		f := math.Round(float64(c)*9/5 + 32)
+		return strconv.FormatInt(int64(f), 10) + "°F"
+	}
+	return strconv.FormatInt(c, 10) + "°C"
+}
+
+func (t Terminal) value(a health.Attribute) string {
 	if a.Value == nil {
 		return "—"
 	}
@@ -122,7 +133,9 @@ func value(a health.Attribute) string {
 			return fmt.Sprintf("%.1f h", n/60)
 		}
 		return s + " min"
-	case "%", "°C":
+	case "°C":
+		return t.temperature(int64(n))
+	case "%":
 		return s + a.Unit
 	}
 	for i := len(s) - 3; i > 0; i -= 3 {
@@ -133,13 +146,13 @@ func value(a health.Attribute) string {
 	}
 	return s
 }
-func metrics(r health.Report) (capacity, temp, wear string) {
+func (t Terminal) metrics(r health.Report) (capacity, temp, wear string) {
 	capacity, temp, wear = "—", "—", "—"
 	if r.Capacity != nil {
 		capacity = bytes(float64(*r.Capacity))
 	}
 	if r.Temperature != nil {
-		temp = fmt.Sprintf("%d°C", *r.Temperature)
+		temp = t.temperature(*r.Temperature)
 	}
 	if r.Remaining != nil {
 		wear = fmt.Sprintf("%d%%", *r.Remaining)
@@ -163,7 +176,7 @@ func (t Terminal) Print(reports []health.Report) error {
 		if i > 0 && (!t.Summary || compact) {
 			fmt.Fprintln(t.Out)
 		}
-		cap, temp, wear := metrics(r)
+		cap, temp, wear := t.metrics(r)
 		if t.Summary && !compact {
 			coverage := map[string]string{health.Complete: "FULL", health.Partial: "PART", health.Unavailable: "NONE"}[r.Diagnostics]
 			t.row(widths, r.Device, r.Model, cap, temp, wear, r.Health, coverage)
@@ -213,7 +226,11 @@ func (t Terminal) Print(reports []health.Report) error {
 				continue
 			}
 			count++
+			val := t.value(a)
 			msg := a.Interpretation
+			if t.Fahrenheit && a.ID == "temperature" && r.Temperature != nil {
+				msg = r.ThermalLimit.Describe(t.temperature(r.ThermalLimit.Celsius))
+			}
 			if a.Unit == "h" {
 				n, _ := strconv.ParseFloat(fmt.Sprint(a.Value), 64)
 				switch {
@@ -226,12 +243,12 @@ func (t Terminal) Print(reports []health.Report) error {
 				}
 			}
 			if !compact {
-				t.row(w, a.Name, value(a), a.Status, msg)
+				t.row(w, a.Name, val, a.Status, msg)
 			} else {
 				if t.Width >= 24 {
-					t.row([]int{t.Width - 10, 8}, a.Name+" · "+value(a), a.Status)
+					t.row([]int{t.Width - 10, 8}, a.Name+" · "+val, a.Status)
 				} else {
-					t.line(a.Name + " " + value(a))
+					t.line(a.Name + " " + val)
 					t.line(a.Status)
 				}
 				t.line(msg)

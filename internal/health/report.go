@@ -4,6 +4,8 @@ package health
 import (
 	"fmt"
 	"slices"
+	"strconv"
+
 	"smarthealth/internal/smartctl"
 )
 
@@ -44,6 +46,17 @@ type Attribute struct {
 	Advisory       bool   `json:"advisory,omitempty"`
 	Detail         bool   `json:"-"`
 }
+
+// ThermalLimit keeps the selected threshold available for display in other units.
+type ThermalLimit struct {
+	Celsius int64
+	label   string
+}
+
+func (l ThermalLimit) Describe(value string) string {
+	return l.label + " (" + value + ")"
+}
+
 type Report struct {
 	Device          string      `json:"device"`
 	DeviceType      string      `json:"device_type,omitempty"`
@@ -58,6 +71,8 @@ type Report struct {
 	Exit            int         `json:"smartctl_exit"`
 	Attributes      []Attribute `json:"attributes"`
 	Recommendations []string    `json:"recommendations"`
+
+	ThermalLimit ThermalLimit `json:"-"`
 }
 
 func (a Attribute) Problem() bool { return a.Status != Good && a.Status != Info }
@@ -168,12 +183,19 @@ func (r *Report) thermal(o smartctl.Object, p Policy) {
 	}
 	// A fallback critical temperature must not preempt a higher device warning.
 	criticalApplies := cs == "device" || crit > warn
-	status, msg := Good, fmt.Sprintf("Below %s limit (%d°C)", ws, warn)
-	if criticalApplies && current >= crit {
-		status, msg = Critical, fmt.Sprintf("At or above %s critical limit (%d°C)", cs, crit)
-	} else if current >= warn {
-		status, msg = Warning, fmt.Sprintf("At or above %s warning limit (%d°C)", ws, warn)
+	var status string
+	switch {
+	case criticalApplies && current >= crit:
+		status = Critical
+		r.ThermalLimit = ThermalLimit{crit, "At or above " + cs + " critical limit"}
+	case current >= warn:
+		status = Warning
+		r.ThermalLimit = ThermalLimit{warn, "At or above " + ws + " warning limit"}
+	default:
+		status = Good
+		r.ThermalLimit = ThermalLimit{warn, "Below " + ws + " limit"}
 	}
+	msg := r.ThermalLimit.Describe(strconv.FormatInt(r.ThermalLimit.Celsius, 10) + "°C")
 	r.add("temperature", "Temperature", "thermal", current, "°C", status, msg)
 	if status != Good {
 		r.advise("Check airflow and improve disk cooling.")
