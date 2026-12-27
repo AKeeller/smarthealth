@@ -48,7 +48,10 @@ func TestOfflineMatchesLiveReport(t *testing.T) {
 			live := App{Client: smartctl.Client{Run: func(context.Context, ...string) ([]byte, int, error) {
 				return raw, 0, nil
 			}}}
-			for _, flags := range []string{"", "--summary", "--all --fahrenheit", "--warnings-only", "--json", "--json -w"} {
+			for _, flags := range []string{
+				"", "--summary", "--all --fahrenheit", "--warnings-only", "--json", "--json -w",
+				"--markdown", "--markdown --summary", "--markdown --all --celsius", "--markdown -w",
+			} {
 				options := strings.Fields(flags)
 				want := runCLI(t, live, append(options, "-d", dev.Text("type"), dev.Text("name"))...)
 				file := runCLI(t, App{}, append([]string{"--from-file", path}, options...)...)

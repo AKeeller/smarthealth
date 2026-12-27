@@ -32,6 +32,7 @@ Text defaults to °F for US locales and °C elsewhere. JSON always uses °C.
   -w, --warnings-only     Only problematic attributes
   -a, --all               Include supplementary and vendor attributes
       --json              Versioned JSON with all measured attributes
+      --markdown          GitHub Markdown report or summary table
       --celsius           Force °C for text reports
       --fahrenheit        Force °F for text reports
       --no-color          Disable terminal colors
@@ -47,6 +48,11 @@ type App struct {
 	Client                 smartctl.Client
 	Version, Commit, Built string
 }
+type reportOptions struct {
+	render.Terminal
+	json, markdown bool
+}
+
 type output struct {
 	Schema    int             `json:"schema_version"`
 	Version   string          `json:"version"`
@@ -85,18 +91,18 @@ func (a App) Run(ctx context.Context, args []string) int {
 	if len(args) > 0 && args[0] == "completion" {
 		return a.completion(args[1:])
 	}
-	t := a.Terminal
+	t := reportOptions{Terminal: a.Terminal}
 	flags := flag.NewFlagSet("smarthealth", flag.ContinueOnError)
 	flags.SetOutput(a.Err)
 	flags.Usage = func() { fmt.Fprint(a.Err, usage) }
 	var kind, fromFile, since string
-	var machine, noColor, help, version, kindSet bool
+	var noColor, help, version, kindSet bool
 	var celsius, fahrenheit bool
 	for key, target := range map[string]*bool{
 		"s": &t.Summary, "summary": &t.Summary,
 		"w": &t.Warnings, "warnings-only": &t.Warnings,
 		"a": &t.All, "all": &t.All,
-		"json": &machine, "no-color": &noColor,
+		"json": &t.json, "markdown": &t.markdown, "no-color": &noColor,
 		"celsius": &celsius, "fahrenheit": &fahrenheit,
 		"version": &version, "v": &version,
 		"help": &help, "h": &help,
@@ -127,6 +133,10 @@ func (a App) Run(ctx context.Context, args []string) int {
 		fmt.Fprintln(a.Err, "Use only one of --celsius and --fahrenheit.")
 		return 4
 	}
+	if t.json && t.markdown {
+		fmt.Fprintln(a.Err, "Use only one of --json and --markdown.")
+		return 4
+	}
 	if fromFile != "" && (flags.NArg() != 0 || kindSet) {
 		fmt.Fprintln(a.Err, "Use --from-file without device paths or -d/--device-type.")
 		return 4
@@ -139,7 +149,7 @@ func (a App) Run(ctx context.Context, args []string) int {
 		fmt.Fprintln(a.Err, "Only one capture can use stdin.")
 		return 4
 	}
-	if a.Client.Timeout <= 0 || kindSet && flags.NArg() == 0 || t.Summary && (machine || t.Warnings || t.All) {
+	if a.Client.Timeout <= 0 || kindSet && flags.NArg() == 0 || t.Summary && (t.json || t.Warnings || t.All) {
 		fmt.Fprintln(a.Err, "Use a positive timeout, supply paths with -d, and use --summary separately from output filters or JSON.")
 		return 4
 	}
@@ -156,7 +166,7 @@ func (a App) Run(ctx context.Context, args []string) int {
 	saved, previous, err := a.readCaptures(ctx, fromFile, since)
 	if err != nil {
 		if ctx.Err() != nil {
-			return a.report(t, machine, []health.Report{}, ctx.Err())
+			return a.report(t, []health.Report{}, ctx.Err())
 		}
 		fmt.Fprintln(a.Err, render.Sanitize(err.Error()))
 		return 4
@@ -172,7 +182,7 @@ func (a App) Run(ctx context.Context, args []string) int {
 		return r
 	}
 	if fromFile != "" {
-		return a.report(t, machine, []health.Report{analyze(saved)}, nil)
+		return a.report(t, []health.Report{analyze(saved)}, nil)
 	}
 	// ATA Device Statistics only supply informational host I/O totals.
 	a.Client.SkipATAStatistics = t.Summary || t.Warnings
@@ -188,10 +198,10 @@ func (a App) Run(ctx context.Context, args []string) int {
 		}
 		reports = append(reports, analyze(a.Client.Read(ctx, d)))
 	}
-	return a.report(t, machine, reports, scanErr)
+	return a.report(t, reports, scanErr)
 }
 
-func (a App) report(t render.Terminal, machine bool, reports []health.Report, scanErr error) int {
+func (a App) report(t reportOptions, reports []health.Report, scanErr error) int {
 	out := output{Schema: 1, Version: a.Version, Devices: reports}
 	code := 0
 	rank := [...]int{0, 2, 3, 1}
@@ -200,7 +210,7 @@ func (a App) report(t render.Terminal, machine bool, reports []health.Report, sc
 		if rank[r.Code()] > rank[code] {
 			code = r.Code()
 		}
-		if machine && t.Warnings {
+		if t.json && t.Warnings {
 			filtered := []health.Attribute{}
 			for _, attr := range r.Attributes {
 				if attr.Problem() {
@@ -218,14 +228,17 @@ func (a App) report(t render.Terminal, machine bool, reports []health.Report, sc
 		if code == 0 {
 			code = 3
 		}
-		if !machine {
+		if !t.json {
 			fmt.Fprintln(a.Err, scanErr)
 		}
 	}
-	if machine {
+	if t.json {
 		enc := json.NewEncoder(t.Out)
 		enc.SetIndent("", "  ")
 		return a.outputStatus(code, enc.Encode(out))
+	}
+	if t.markdown {
+		return a.outputStatus(code, t.PrintMarkdown(out.Devices, out.ScanError))
 	}
 	return a.outputStatus(code, t.Print(out.Devices))
 }

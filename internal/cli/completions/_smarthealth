@@ -17,7 +17,8 @@ _arguments -S -A '-*' \
     '(-s --summary -w --warnings-only -a --all --json --since)'{-s,--summary}'[Show compact overview]' \
     '(-s --summary -w --warnings-only --since)'{-w,--warnings-only}'[Show problematic attributes]' \
     '(-s --summary -a --all)'{-a,--all}'[Include supplementary attributes]' \
-    '(-s --summary --json)--json[Output JSON]' \
+    '(-s --summary --json --markdown)--json[Output JSON]' \
+    '(--json --markdown)--markdown[Output a Markdown report or summary table]' \
     '(--celsius --fahrenheit)--celsius[Use Celsius for text reports]' \
     '(--celsius --fahrenheit)--fahrenheit[Use Fahrenheit for text reports]' \
     '--no-color[Disable terminal colors]' \

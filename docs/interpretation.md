@@ -8,6 +8,12 @@ takes priority over incomplete coverage. An advisory is a visible warning
 that leaves the disk grade unchanged. Recommendations follow the specific
 observations. Immediate backup advice suppresses suggestions to run a test.
 
+Markdown uses the same assessments, units and filters as the terminal.
+It labels historical or informational warnings that leave the grade
+unchanged as ADVISORY. JSON represents these findings with
+`status: WARNING` and `advisory: true`. If discovery is incomplete, the
+Markdown report includes the scan error even when some disks were read.
+
 ## Coverage
 
 COMPLETE means the core checks below were possible. Optional logs and counters

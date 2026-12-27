@@ -66,6 +66,11 @@ func TestDailyWriteInputs(t *testing.T) {
 		t.Fatal("expected only the current read", reads)
 	}
 
+	md := runCLI(t, App{}, "--since", oldPath, "--from-file", path, "--markdown")
+	if md.code != 0 || md.stderr != "" || !strings.Contains(md.out, "| Daily writes | 30.7 GB/day | INFO |") {
+		t.Fatal(md)
+	}
+
 	got := runCLI(t, App{}, "--since", oldPath, "--from-file", path, "--json")
 	if got.code != 0 || got.stderr != "" || strings.Contains(got.out, "SYNTHETIC") || strings.Contains(got.out, "time_t") {
 		t.Fatal(got)

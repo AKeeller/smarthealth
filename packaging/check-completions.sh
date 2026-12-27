@@ -23,6 +23,15 @@ _smarthealth
 COMP_WORDS=(smarthealth --summary --ce)
 _smarthealth
 [[ ${COMPREPLY[*]} == --celsius ]]
+COMP_WORDS=(smarthealth --summary --mar)
+_smarthealth
+[[ ${COMPREPLY[*]} == --markdown ]]
+COMP_WORDS=(smarthealth --json --mar)
+_smarthealth
+[[ ${#COMPREPLY[@]} == 0 ]]
+COMP_WORDS=(smarthealth --markdown --js)
+_smarthealth
+[[ ${#COMPREPLY[@]} == 0 ]]
 COMP_WORDS=(smarthealth --fahrenheit --ce)
 _smarthealth
 [[ ${#COMPREPLY[@]} == 0 ]]
@@ -50,6 +59,9 @@ fish -n "$fish_file"
 fish -c 'complete -C "smarthealth -d sntr" | string match -q "sntrealtek*"'
 fish -c 'complete -C "smarthealth completion z" | string match -q "zsh*"'
 fish -c 'complete -C "smarthealth --summary --ce" | string match -q -- "--celsius*"'
+fish -c 'complete -C "smarthealth --summary --mar" | string match -q -- "--markdown*"'
+fish -c 'not complete -C "smarthealth --json --mar" | string match -q -- "--markdown*"'
+fish -c 'not complete -C "smarthealth --markdown --js" | string match -q -- "--json*"'
 fish -c 'not complete -C "smarthealth --fahrenheit --ce" | string match -q -- "--celsius*"'
 fish -c 'not complete -C "smarthealth --celsius --fa" | string match -q -- "--fahrenheit*"'
 fish -c 'complete -C "smarthealth --from-file - --si" | string match -q -- "--since*"'

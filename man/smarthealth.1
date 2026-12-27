@@ -30,7 +30,7 @@ Show average daily SSD writes since an earlier raw smartctl capture.
 Supply one current device or use
 .BR \-\-from-file .
 Only one file may use stdin.
-This option requires detailed text or JSON without warning filters.
+This option requires detailed text, Markdown or JSON without warning filters.
 If the drives, timestamps or counters cannot be compared, a diagnostic
 on stderr explains why. The current assessment and exit code are unchanged.
 .TP
@@ -54,6 +54,15 @@ usage and sensor measurements under SSD STATISTICS.
 .TP
 .B \-\-json
 Print schema version 1 JSON including supplementary attributes.
+.TP
+.B \-\-markdown
+Print a GitHub Markdown overview table followed by per-device findings
+and recommendations. Use
+.B \-\-summary
+for the overview alone. Temperature units and attribute filters follow
+the text report. Terminal width and colors are ignored.
+Cannot be combined with
+.BR \-\-json .
 .TP
 .B \-\-celsius
 Use degrees Celsius for temperatures and limits in text reports.

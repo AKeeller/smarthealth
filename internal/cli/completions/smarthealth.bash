@@ -2,7 +2,7 @@ _smarthealth() {
     local cur=${COMP_WORDS[COMP_CWORD]} prev=${COMP_WORDS[COMP_CWORD-1]}
     local types='auto ata sat scsi nvme sntasmedia sntjmicron sntrealtek'
     local times='5s 10s 30s 1m 2m' choices='' prefix='' item word i
-    local summary=0 filters=0 warnings=0 paths=0 offline=0 typed=0 since=0 stdin=0 unit=0
+    local summary=0 filters=0 warnings=0 paths=0 offline=0 typed=0 since=0 stdin=0 unit=0 format=0
     COMPREPLY=()
     if [[ ${COMP_WORDS[1]} == completion && $COMP_CWORD -gt 1 ]]; then
         (( COMP_CWORD == 2 )) || return 0
@@ -18,7 +18,9 @@ _smarthealth() {
                 --|/dev/*) paths=1; break ;;
                 -s|--summary) summary=1 ;;
                 -w|--warnings-only) filters=1; warnings=1 ;;
-                -a|--all|--json) filters=1 ;;
+                -a|--all) filters=1 ;;
+                --json) filters=1; format=1 ;;
+                --markdown) format=1 ;;
                 --celsius|--fahrenheit) unit=1 ;;
                 -h|--help|-v|--version) return 0 ;;
             esac
@@ -51,7 +53,9 @@ _smarthealth() {
                     if (( ! since && ! summary && ! warnings )); then choices+=' --since'; fi
                     if (( ! filters && ! since )); then choices+=' -s --summary'; fi
                     if (( ! summary && ! since )); then choices+=' -w --warnings-only'; fi
-                    if (( ! summary )); then choices+=' -a --all --json'; fi
+                    if (( ! summary )); then choices+=' -a --all'; fi
+                    if (( ! format )); then choices+=' --markdown'; fi
+                    if (( ! format && ! summary )); then choices+=' --json'; fi
                     if (( COMP_CWORD == 1 )); then choices+=' completion'; fi
                     ;;
             esac

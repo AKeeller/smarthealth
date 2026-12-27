@@ -125,6 +125,23 @@ Color is automatic on interactive terminals. Set `NO_COLOR` or pass
 serial numbers, WWNs and raw smartctl payloads. Paths and models remain
 visible. Review reports before posting them publicly.
 
+## Markdown reports
+
+Use `--markdown` to generate a report for a GitHub issue. The
+[example report](testdata/golden/report.md) shows a healthy SSD alongside a
+failing disk.
+
+```sh
+sudo smarthealth --markdown --summary > overview.md
+smarthealth --from-file disk.json --markdown --warnings-only > findings.md
+```
+
+The overview table shows health and diagnostic coverage for each disk.
+Omit `--summary` for findings, SSD statistics and recommendations. Use
+`--all` for supplementary attributes. Markdown follows the text temperature
+settings and ignores terminal colors and width. Choose one output format
+per run, either `--markdown` or `--json`.
+
 ## Analyze a saved capture
 
 Save the JSON from one device on the source machine. Raw captures can include
@@ -168,7 +185,7 @@ For SATA SSDs that support Device Statistics, include page 1 with
 
 If a rate cannot be established, smarthealth explains why on stderr and
 still reports the current disk's health. Only the current capture affects
-the grade and exit code. Use detailed text or `--json` with `--since`.
+the grade and exit code. Use detailed text, Markdown or JSON with `--since`.
 `--summary` and `--warnings-only` omit usage statistics and cannot be combined
 with `--since`.
 

@@ -20,7 +20,7 @@ func TestOutputFailure(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, args := range []string{"/dev/a", "--summary /dev/a", "--json /dev/a", "--version", "--help", "completion --help", "completion bash"} {
+	for _, args := range []string{"/dev/a", "--summary /dev/a", "--json /dev/a", "--markdown /dev/a", "--version", "--help", "completion --help", "completion bash"} {
 		t.Run(args, func(t *testing.T) {
 			var stderr strings.Builder
 			app := App{Err: &stderr}
@@ -205,6 +205,7 @@ func TestATAStatisticsByOutputMode(t *testing.T) {
 		wantStats int
 	}{
 		{"", 1}, {"--all", 1}, {"--json", 1},
+		{"--markdown", 1}, {"--markdown --summary", 0}, {"--markdown -w", 0},
 		{"--summary", 0}, {"--warnings-only", 0}, {"--json -w", 0},
 	} {
 		t.Run(tc.options, func(t *testing.T) {
