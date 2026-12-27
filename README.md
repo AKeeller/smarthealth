@@ -87,6 +87,7 @@ sudo smarthealth                           # discover accessible disks
 sudo smarthealth /dev/sda
 sudo smarthealth /dev/sda /dev/nvme0
 sudo smarthealth --summary                 # LEFT is estimated NVMe endurance
+sudo smarthealth --celsius /dev/sda        # show readings and limits in °C
 sudo smarthealth --fahrenheit /dev/sda     # show readings and limits in °F
 sudo smarthealth --warnings-only           # warnings, critical and unknown
 sudo smarthealth --all                     # include unclassified ATA values
@@ -102,10 +103,16 @@ Default timeout is 30 seconds per scan or disk. Run without sudo
 when you have device access. The program never invokes sudo, starts a test
 or changes drive settings. Reading a disk may wake it.
 
-Text reports use Celsius by default. Add `--fahrenheit` to show temperatures
-and limits rounded to the nearest whole degree Fahrenheit. This works with
-`--summary`, `--warnings-only` and `--all`. JSON always uses Celsius.
-Raw vendor values in `--all` stay unchanged.
+For text reports, smarthealth checks `LC_ALL`, `LC_MEASUREMENT`, then
+`LANG` and uses the first nonempty value. US locales such as `en_US.UTF-8`
+and `es_US` default to Fahrenheit. Everything else defaults to Celsius,
+including `C`, `C.UTF-8`, `POSIX` and missing or unrecognized locales.
+
+Use either `--celsius` or `--fahrenheit` to override the default, especially
+when the environment differs over SSH or under sudo. The same rules apply
+to saved captures and redirected text. Fahrenheit readings and limits are
+rounded to the nearest whole degree. JSON always uses Celsius. Raw vendor
+values in `--all` stay unchanged.
 
 Detailed NVMe and SATA SSD reports group wear, lifetime host I/O and
 power-on time under **SSD STATISTICS** when available. Use `--all` to see

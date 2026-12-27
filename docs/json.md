@@ -32,7 +32,7 @@ A typical empty scan response is
 | smartctl_exit | Combined smartctl mask. Zero also serves as the initial mask if no exit was obtained. Check collection findings. |
 | health | GOOD, WARNING, CRITICAL or UNKNOWN |
 | diagnostics | COMPLETE, PARTIAL or UNAVAILABLE |
-| temperature_celsius | Optional signed current reading in °C, even with `--fahrenheit` |
+| temperature_celsius | Optional signed current reading in °C, independent of locale and unit flags |
 | endurance_remaining_percent | Optional NVMe estimate in [0,100] |
 | attributes | Ordered findings, including supplementary details by default |
 | recommendations | Array of human-readable actions |

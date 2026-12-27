@@ -55,10 +55,12 @@ usage and sensor measurements under SSD STATISTICS.
 .B \-\-json
 Print schema version 1 JSON including supplementary attributes.
 .TP
+.B \-\-celsius
+Use degrees Celsius for temperatures and limits in text reports.
+.TP
 .B \-\-fahrenheit
-Round temperatures and limits in text reports to the nearest whole degree
-Fahrenheit. The default is Celsius. Assessments and JSON always use Celsius.
-Raw vendor attributes keep their original values.
+Round temperatures and limits in text reports to the nearest whole
+degree Fahrenheit.
 .TP
 .B \-\-no-color
 Disable colors. NO_COLOR and redirected output also disable colors.
@@ -71,6 +73,23 @@ Show build metadata.
 .TP
 .BR \-h ", " \-\-help
 Show usage.
+.SH TEMPERATURE UNITS
+Text reports use the first nonempty value of
+.BR LC_ALL ,
+.BR LC_MEASUREMENT ,
+and
+.BR LANG .
+US locales such as en_US.UTF-8 and es_US select Fahrenheit.
+Other, missing or unrecognized locales select Celsius.
+This also applies to saved captures and redirected text.
+.PP
+Override the default with either
+.B \-\-celsius
+or
+.BR \-\-fahrenheit .
+Using both is an error.
+Assessments and JSON always use Celsius.
+Raw vendor attributes keep their original values.
 .SH SHELL COMPLETION
 The completion command prints a script for Bash, Zsh or Fish.
 Debian packages install all three automatically.
