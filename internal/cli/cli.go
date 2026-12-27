@@ -1,12 +1,14 @@
 package cli
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
+	"os"
 	"strings"
 	"time"
 
@@ -21,6 +23,7 @@ const usage = `Usage: smarthealth [options] [/dev/device ...]
 
 Use completion to print a shell script.
 Read SMART data once. With no input, discover devices using smartctl.
+Text defaults to °F for US locales and °C elsewhere. JSON always uses °C.
 
       --from-file FILE    Analyze saved smartctl JSON offline (- for stdin)
       --since FILE        Average daily SSD writes since an earlier capture
@@ -29,8 +32,8 @@ Read SMART data once. With no input, discover devices using smartctl.
   -w, --warnings-only     Only problematic attributes
   -a, --all               Include supplementary and vendor attributes
       --json              Versioned JSON with all measured attributes
-      --celsius           Use °C for text reports
-      --fahrenheit        Use °F for text reports (JSON stays in °C)
+      --celsius           Force °C for text reports
+      --fahrenheit        Force °F for text reports
       --no-color          Disable terminal colors
       --timeout DURATION  Per-command timeout (default 30s)
   -h, --help              Show this help
@@ -57,6 +60,25 @@ func (a App) outputStatus(code int, err error) int {
 		return 4
 	}
 	return code
+}
+
+func localeUsesFahrenheit() bool {
+	// The first nonempty locale wins, even if it is C or unrecognized.
+	locale := cmp.Or(os.Getenv("LC_ALL"), os.Getenv("LC_MEASUREMENT"), os.Getenv("LANG"))
+	// Match the US territory in language_TERRITORY[.codeset][@modifier].
+	if i := strings.IndexAny(locale, ".@"); i >= 0 {
+		locale = locale[:i]
+	}
+	sep := strings.IndexAny(locale, "_-")
+	if sep != 2 && sep != 3 {
+		return false
+	}
+	for _, c := range locale[:sep] {
+		if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z') {
+			return false
+		}
+	}
+	return strings.EqualFold(locale[sep+1:], "US")
 }
 
 func (a App) Run(ctx context.Context, args []string) int {
@@ -122,7 +144,7 @@ func (a App) Run(ctx context.Context, args []string) int {
 		return 4
 	}
 	t.Color = t.Color && !noColor
-	t.Fahrenheit = fahrenheit
+	t.Fahrenheit = fahrenheit || !celsius && localeUsesFahrenheit()
 	var devices []smartctl.Device
 	for _, path := range flags.Args() {
 		if !strings.HasPrefix(path, "/dev/") {

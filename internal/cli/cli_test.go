@@ -112,6 +112,38 @@ func TestConflictingTemperatureFlags(t *testing.T) {
 	}
 }
 
+func TestTemperatureLocale(t *testing.T) {
+	for _, tc := range []struct {
+		all, measurement, lang, want string
+	}{
+		{"", "", "", "37°C"},
+		{"", "", "en_US.UTF-8", "99°F"},
+		{"", "", "es_US", "99°F"},
+		{"", "", "chr_US.UTF-8", "99°F"},
+		{"", "", "en-us", "99°F"},
+		{"", "", "en_GB.UTF-8", "37°C"},
+		{"", "en_US@modifier", "it_IT", "99°F"},
+		{"", "it_IT.UTF-8", "en_US", "37°C"},
+		{"es_US.UTF-8@modifier", "it_IT", "en_GB", "99°F"},
+		{"C", "en_US", "en_US", "37°C"},
+		{"C.UTF-8", "en_US", "en_US", "37°C"},
+		{"POSIX", "en_US", "en_US", "37°C"},
+		{"unknown", "en_US", "en_US", "37°C"},
+		{"", "en_USA", "en_US", "37°C"},
+		{"", "", "en_GB.UTF-8@en_US", "37°C"},
+		{"", "", "_US", "37°C"},
+		{"", "", "12_US", "37°C"},
+	} {
+		t.Setenv("LC_ALL", tc.all)
+		t.Setenv("LC_MEASUREMENT", tc.measurement)
+		t.Setenv("LANG", tc.lang)
+		got := runCLI(t, App{}, "--summary", "--from-file", "../../testdata/fixtures/nvme.json")
+		if got.code != 0 || got.stderr != "" || !strings.Contains(got.out, tc.want) {
+			t.Errorf("%+v: %+v", tc, got)
+		}
+	}
+}
+
 func TestTemperatureFlags(t *testing.T) {
 	for _, tc := range []struct {
 		current, flag, want string
@@ -137,17 +169,26 @@ func TestTemperatureFlags(t *testing.T) {
 				}
 				return out.String()
 			}
-			got := run("--fahrenheit", tc.flag)
-			if !strings.Contains(got, tc.want) || strings.Contains(got, "°C") || tc.current == "null" && strings.Contains(got, "°F") {
-				t.Fatal(got)
-			}
-			got = run("--celsius", tc.flag)
-			if strings.Contains(got, "°F") || tc.current != "null" && !strings.Contains(got, tc.current+"°C") {
-				t.Fatal(got)
-			}
+			t.Setenv("LC_ALL", "it_IT.UTF-8")
 			wantJSON := run("--json")
-			if run("--json", "--fahrenheit") != wantJSON || run("--json", "--celsius") != wantJSON {
-				t.Error("temperature flag changed the JSON report")
+			celsius := run(tc.flag)
+			if strings.Contains(celsius, "°F") || tc.current != "null" && !strings.Contains(celsius, tc.current+"°C") {
+				t.Fatal(celsius)
+			}
+			fahrenheit := run("--fahrenheit", tc.flag)
+			if !strings.Contains(fahrenheit, tc.want) || strings.Contains(fahrenheit, "°C") || tc.current == "null" && strings.Contains(fahrenheit, "°F") {
+				t.Fatal(fahrenheit)
+			}
+
+			t.Setenv("LC_ALL", "en_US.UTF-8")
+			if run(tc.flag) != fahrenheit {
+				t.Error("US locale differs from explicit Fahrenheit")
+			}
+			if run("--celsius", tc.flag) != celsius {
+				t.Error("--celsius did not override the US locale")
+			}
+			if run("--json") != wantJSON || run("--json", "--fahrenheit") != wantJSON || run("--json", "--celsius") != wantJSON {
+				t.Error("locale or temperature flag changed the JSON report")
 			}
 		})
 	}
