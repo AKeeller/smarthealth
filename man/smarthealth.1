@@ -10,6 +10,7 @@ smarthealth \- assess disk health from smartctl JSON
 .SH DESCRIPTION
 Read one SMART snapshot per device. With no paths, scan for accessible
 devices. Reads may wake disks. No settings are changed and no tests started.
+Summary and warnings-only reports skip the extra ATA query for host I/O totals.
 Run with elevated privileges only if access requires it.
 .SH OPTIONS
 .TP

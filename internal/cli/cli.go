@@ -76,6 +76,8 @@ func (a App) Run(ctx context.Context, args []string) int {
 		return 4
 	}
 	t.Color = t.Color && !noColor
+	// ATA Device Statistics only supply informational host I/O totals.
+	a.Client.SkipATAStatistics = t.Summary || t.Warnings
 	var devices []smartctl.Device
 	for _, path := range flags.Args() {
 		if !strings.HasPrefix(path, "/dev/") {

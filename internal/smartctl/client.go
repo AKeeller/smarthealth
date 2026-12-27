@@ -17,8 +17,9 @@ type Result struct {
 	Err    error
 }
 type Client struct {
-	Timeout time.Duration
-	Run     func(context.Context, ...string) ([]byte, int, error)
+	Timeout           time.Duration
+	Run               func(context.Context, ...string) ([]byte, int, error)
+	SkipATAStatistics bool
 }
 
 func Execute(ctx context.Context, args ...string) ([]byte, int, error) {
@@ -89,7 +90,7 @@ func (c Client) Read(ctx context.Context, d Device) Result {
 	o, status, err := c.query(ctx, append([]string{"-a"}, args...)...)
 	// Keep optional log failures separate from the health assessment. Some
 	// SAT bridges support SMART attributes but reject general-purpose logs.
-	if size, ok := o.Int("logical_block_size"); err == nil && ok && size > 0 &&
+	if size, ok := o.Int("logical_block_size"); !c.SkipATAStatistics && err == nil && ok && size > 0 &&
 		o.Child("device").Text("protocol") == "ATA" && o["ata_device_statistics"] == nil && ctx.Err() == nil {
 		extra, code, readErr := c.query(ctx, append([]string{"-l", "devstat,1"}, args...)...)
 		if readErr == nil && code&4 == 0 && extra["ata_device_statistics"] != nil {

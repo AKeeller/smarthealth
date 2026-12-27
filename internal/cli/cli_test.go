@@ -54,3 +54,45 @@ func TestApp(t *testing.T) {
 		}
 	}
 }
+
+func TestATAStatisticsByOutputMode(t *testing.T) {
+	const primary = `{"device":{"protocol":"ATA"},"logical_block_size":512,
+		"rotation_rate":0,"smart_status":{"passed":true},"temperature":{"current":32},
+		"ata_smart_attributes":{"table":[{"id":5,"name":"Reallocated_Sector_Ct","raw":{"value":3}}]}}`
+	const extra = `{"ata_device_statistics":{"pages":[{"number":1,"table":[
+		{"offset":40,"value":10,"flags":{"valid":true}}]}]}}`
+	for _, tc := range []struct {
+		options   string
+		wantStats int
+	}{
+		{"", 1}, {"--all", 1}, {"--json", 1},
+		{"--summary", 0}, {"--warnings-only", 0}, {"--json -w", 0},
+	} {
+		t.Run(tc.options, func(t *testing.T) {
+			var out, stderr strings.Builder
+			app := App{Err: &stderr}
+			app.Terminal.Out = &out
+			reads, stats := 0, 0
+			app.Client.Run = func(_ context.Context, args ...string) ([]byte, int, error) {
+				switch strings.Join(args, " ") {
+				case "-a -j -d sat /dev/sda":
+					reads++
+					return []byte(primary), 0, nil
+				case "-l devstat,1 -j -d sat /dev/sda":
+					stats++
+					return []byte(extra), 0, nil
+				default:
+					t.Fatalf("unexpected command %v", args)
+					return nil, 0, nil
+				}
+			}
+			code := app.Run(t.Context(), append(strings.Fields(tc.options), "-d", "sat", "/dev/sda"))
+			if code != 1 || stderr.Len() != 0 || !strings.Contains(out.String(), "WARNING") {
+				t.Fatalf("exit %d, stdout %q, stderr %q", code, out.String(), stderr.String())
+			}
+			if reads != 1 || stats != tc.wantStats || strings.Contains(out.String(), "Data read") != (tc.wantStats == 1) {
+				t.Fatalf("primary reads %d, statistics reads %d, output %q", reads, stats, out.String())
+			}
+		})
+	}
+}

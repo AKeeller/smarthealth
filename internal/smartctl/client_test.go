@@ -9,7 +9,7 @@ import (
 )
 
 func TestScanRead(t *testing.T) {
-	c := Client{time.Second, func(_ context.Context, a ...string) ([]byte, int, error) {
+	c := Client{Timeout: time.Second, Run: func(_ context.Context, a ...string) ([]byte, int, error) {
 		switch strings.Join(a, " ") {
 		case "--scan-open -j":
 			return []byte(`{"devices":[{"name":"/dev/sda","type":"sntrealtek"},{"name":"/dev/sdb","type":"sat"}]}`), 0, nil
@@ -37,7 +37,7 @@ func TestErrors(t *testing.T) {
 			t.Error(raw)
 		}
 	}
-	c := Client{time.Second, func(context.Context, ...string) ([]byte, int, error) { return []byte(`{"devices":[]}`), 0, nil }}
+	c := Client{Timeout: time.Second, Run: func(context.Context, ...string) ([]byte, int, error) { return []byte(`{"devices":[]}`), 0, nil }}
 	if _, err := c.Scan(t.Context()); err == nil {
 		t.Fatal("empty scan")
 	}
@@ -51,7 +51,7 @@ func TestErrors(t *testing.T) {
 func TestOptionalStatistics(t *testing.T) {
 	for _, code := range []int{0, 4} {
 		calls := 0
-		c := Client{time.Second, func(_ context.Context, args ...string) ([]byte, int, error) {
+		c := Client{Timeout: time.Second, Run: func(_ context.Context, args ...string) ([]byte, int, error) {
 			calls++
 			switch strings.Join(args, " ") {
 			case "-a -j -d sat /dev/sda":
