@@ -137,6 +137,8 @@ func TestInvalidOfflineInputNeverScans(t *testing.T) {
 		{"--from-file - --from-file -", "", "capture file"},
 		{"--from-file - /dev/sda", "", "without device"},
 		{"-d sat --from-file -", "", "without device"},
+		{"--from-file - -d=", "", "without device"},
+		{"--device-type= --from-file -", "", "without device"},
 		{"--from-file - --summary --json", "", "separately"},
 		{"--from-file missing.json", "", "--from-file"},
 		{"--from-file .", "", "regular file"},
@@ -153,6 +155,18 @@ func TestInvalidOfflineInputNeverScans(t *testing.T) {
 	}
 }
 
+func TestUnavailableCaptureInput(t *testing.T) {
+	got := runCLI(t, App{}, "--from-file", "-")
+	if got.code != 4 || got.out != "" || !strings.Contains(got.stderr, "standard input unavailable") {
+		t.Fatal(got)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, err := (App{}).readCapture(ctx, "-"); err != context.Canceled {
+		t.Fatal("canceled command attempted input", err)
+	}
+}
+
 func TestInterruptWhileReadingStdin(t *testing.T) {
 	in, writer := io.Pipe()
 	defer in.Close()
@@ -164,11 +178,12 @@ func TestInterruptWhileReadingStdin(t *testing.T) {
 	app.Terminal.Out = &out
 	done := make(chan int, 1)
 	go func() { done <- app.Run(ctx, []string{"--from-file", "-", "--json"}) }()
-	// Writing a partial object establishes that the reader has started.
-	if _, err := io.WriteString(writer, "{"); err != nil {
-		t.Fatal(err)
-	}
-	cancel()
+	// Wait for the first read before canceling, keeping the pipe open.
+	go func() {
+		if _, err := io.WriteString(writer, "{"); err == nil {
+			cancel()
+		}
+	}()
 	select {
 	case code := <-done:
 		if code != 3 || !strings.Contains(out.String(), "context canceled") || !strings.Contains(out.String(), `"devices": []`) {

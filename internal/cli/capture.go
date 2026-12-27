@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 
 	"smarthealth/internal/smartctl"
@@ -17,6 +18,30 @@ func captureFlag(path *string) func(string) error {
 		*path = value
 		return nil
 	}
+}
+
+func (a App) readCaptures(ctx context.Context, fromFile, since string) (current, previous smartctl.Result, err error) {
+	inputs := [...]struct {
+		flag, path string
+		dst        *smartctl.Result
+	}{
+		{"--from-file", fromFile, &current},
+		{"--since", since, &previous},
+	}
+	// Report a bad filename before consuming or waiting for stdin.
+	if fromFile == "-" {
+		inputs[0], inputs[1] = inputs[1], inputs[0]
+	}
+	for _, file := range inputs {
+		if file.path == "" {
+			continue
+		}
+		*file.dst, err = a.readCapture(ctx, file.path)
+		if err != nil {
+			return current, previous, fmt.Errorf("%s: %w", file.flag, err)
+		}
+	}
+	return current, previous, nil
 }
 
 func (a App) readCapture(ctx context.Context, path string) (smartctl.Result, error) {

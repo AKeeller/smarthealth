@@ -67,7 +67,7 @@ func (a App) Run(ctx context.Context, args []string) int {
 	flags.SetOutput(a.Err)
 	flags.Usage = func() { fmt.Fprint(a.Err, usage) }
 	var kind, fromFile, since string
-	var machine, noColor, help, version bool
+	var machine, noColor, help, version, kindSet bool
 	for key, target := range map[string]*bool{
 		"s": &t.Summary, "summary": &t.Summary,
 		"w": &t.Warnings, "warnings-only": &t.Warnings,
@@ -80,8 +80,12 @@ func (a App) Run(ctx context.Context, args []string) int {
 	}
 	flags.Func("from-file", "", captureFlag(&fromFile))
 	flags.Func("since", "", captureFlag(&since))
-	flags.StringVar(&kind, "d", "", "")
-	flags.StringVar(&kind, "device-type", "", "")
+	setKind := func(value string) error {
+		kind, kindSet = value, true
+		return nil
+	}
+	flags.Func("d", "", setKind)
+	flags.Func("device-type", "", setKind)
 	flags.DurationVar(&a.Client.Timeout, "timeout", 30*time.Second, "")
 	if flags.Parse(args) != nil {
 		return 4
@@ -94,7 +98,7 @@ func (a App) Run(ctx context.Context, args []string) int {
 		_, err := fmt.Fprintf(t.Out, "smarthealth %s (commit %s, built %s)\n", a.Version, a.Commit, a.Built)
 		return a.outputStatus(0, err)
 	}
-	if fromFile != "" && (flags.NArg() != 0 || kind != "") {
+	if fromFile != "" && (flags.NArg() != 0 || kindSet) {
 		fmt.Fprintln(a.Err, "Use --from-file without device paths or -d/--device-type.")
 		return 4
 	}
@@ -106,7 +110,7 @@ func (a App) Run(ctx context.Context, args []string) int {
 		fmt.Fprintln(a.Err, "Only one capture can use stdin.")
 		return 4
 	}
-	if a.Client.Timeout <= 0 || kind != "" && flags.NArg() == 0 || t.Summary && (machine || t.Warnings || t.All) {
+	if a.Client.Timeout <= 0 || kindSet && flags.NArg() == 0 || t.Summary && (machine || t.Warnings || t.All) {
 		fmt.Fprintln(a.Err, "Use a positive timeout, supply paths with -d, and use --summary separately from output filters or JSON.")
 		return 4
 	}
@@ -119,26 +123,13 @@ func (a App) Run(ctx context.Context, args []string) int {
 		}
 		devices = append(devices, smartctl.Device{Path: path, Type: kind})
 	}
-	var saved, previous smartctl.Result
-	for _, file := range []struct {
-		flag, path string
-		dst        *smartctl.Result
-	}{
-		{"--from-file", fromFile, &saved},
-		{"--since", since, &previous},
-	} {
-		if file.path == "" {
-			continue
+	saved, previous, err := a.readCaptures(ctx, fromFile, since)
+	if err != nil {
+		if ctx.Err() != nil {
+			return a.report(t, machine, []health.Report{}, ctx.Err())
 		}
-		capture, err := a.readCapture(ctx, file.path)
-		if err != nil {
-			if ctx.Err() != nil {
-				return a.report(t, machine, []health.Report{}, ctx.Err())
-			}
-			fmt.Fprintf(a.Err, "%s: %s\n", file.flag, render.Sanitize(err.Error()))
-			return 4
-		}
-		*file.dst = capture
+		fmt.Fprintln(a.Err, render.Sanitize(err.Error()))
+		return 4
 	}
 	analyze := func(current smartctl.Result) health.Report {
 		if since == "" {

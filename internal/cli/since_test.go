@@ -109,3 +109,16 @@ func TestInvalidSinceNeverReadsDevices(t *testing.T) {
 		}
 	}
 }
+
+func TestMissingCaptureBeforeStdin(t *testing.T) {
+	for _, tc := range []struct{ current, previous, want string }{
+		{"-", "missing.json", "--since:"},
+		{"missing.json", "-", "--from-file:"},
+	} {
+		in := strings.NewReader("unread")
+		got := runCLI(t, App{In: in}, "--from-file", tc.current, "--since", tc.previous)
+		if got.code != 4 || !strings.HasPrefix(got.stderr, tc.want) || in.Len() != len("unread") {
+			t.Fatal(got)
+		}
+	}
+}
