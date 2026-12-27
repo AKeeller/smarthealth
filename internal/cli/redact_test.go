@@ -96,6 +96,21 @@ func TestRedactMissingIdentityKeepsFindings(t *testing.T) {
 	}
 }
 
+func TestRedactShortLabelKeepsDiagnostics(t *testing.T) {
+	raw, err := os.ReadFile("../../testdata/fixtures/failing.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A short label should not match individual letters inside ATA or
+	// "Reallocated sectors".
+	withLabel := strings.Replace(string(raw), `"protocol"`, `"name":"A","protocol"`, 1)
+	got := runCLI(t, App{In: strings.NewReader(withLabel)}, "--from-file", "-", "--redact", "--json")
+	if got.code != 2 || !strings.Contains(got.out, `"protocol": "ATA"`) ||
+		!strings.Contains(got.out, "Reallocated sectors") || !strings.Contains(got.out, "Offline uncorrectable") {
+		t.Fatal(got)
+	}
+}
+
 func TestRedactOfflineComparison(t *testing.T) {
 	dir := t.TempDir()
 	previous := filepath.Join(dir, "previous.json")
@@ -116,7 +131,7 @@ func TestRedactDiagnosticText(t *testing.T) {
 		"device":{"name":"/dev/private-drive","protocol":"NVMe"},
 		"model_name":"Private Model",
 		"nvme_self_test_log":{"table":[{
-			"self_test_code":{"string":"Private Model"},
+			"self_test_code":{"string":"PRIVATE-MODEL"},
 			"self_test_result":{"value":0,"string":"test on /dev/private-drive"}
 		}]}
 	}`

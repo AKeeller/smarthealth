@@ -3,24 +3,30 @@ package cli
 import (
 	"fmt"
 	"strings"
+	"unicode"
 )
+
+// Match identifiers as sequences of words. ATA labels can have underscores
+// expanded into spaces, and a label like "A" must not match "ATA".
+func identifierWords(s string) string {
+	words := strings.FieldsFunc(s, func(r rune) bool {
+		return !unicode.IsLetter(r) && !unicode.IsNumber(r)
+	})
+	return strings.ToLower(strings.Join(words, " "))
+}
 
 // Redact only the finished reports, after model-specific interpretation and
 // snapshot matching. Numbering is local to this invocation.
 func (out *output) redact() {
-	// ATA labels can have underscores expanded into spaces.
-	normalize := func(s string) string {
-		return strings.ToLower(strings.ReplaceAll(strings.TrimSpace(s), "_", " "))
-	}
 	var identifiers []string
 	for i := range out.Devices {
 		r := &out.Devices[i]
 		// "offline" is the fallback label for captures without a path.
-		if path := normalize(r.Device); path != "" && path != "offline" {
-			identifiers = append(identifiers, path)
+		if path := identifierWords(r.Device); path != "" && path != "offline" {
+			identifiers = append(identifiers, " "+path+" ")
 		}
-		if model := normalize(r.Model); model != "" {
-			identifiers = append(identifiers, model)
+		if model := identifierWords(r.Model); model != "" {
+			identifiers = append(identifiers, " "+model+" ")
 		}
 		r.Device, r.Model = fmt.Sprintf("Disk %d", i+1), ""
 	}
@@ -28,10 +34,10 @@ func (out *output) redact() {
 	// Vendor labels, self-test descriptions and collection errors can
 	// repeat identifiers. A failed scan may mention an unreported path.
 	scrub := func(s string) string {
-		text := normalize(s)
-		if strings.Contains(text, "/dev/") {
+		if strings.Contains(strings.ToLower(s), "/dev/") {
 			return "(redacted)"
 		}
+		text := " " + identifierWords(s) + " "
 		for _, id := range identifiers {
 			if strings.Contains(text, id) {
 				return "(redacted)"
