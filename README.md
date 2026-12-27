@@ -308,10 +308,24 @@ go test -race ./...
 make packages VERSION=0.1.0
 ```
 
-Packaging needs Bash, dpkg-deb with --root-owner-group, tar, gzip, cmp
-and shasum. On Debian, install build-essential, git, dpkg-dev and
-libdigest-sha-perl plus a suitable Go toolchain. Packages and checksums
-are written to `dist/`. No root access is needed to build them.
+Set `GOOS` and `GOARCH` to build a binary for a specific operating system and
+architecture. For example, this builds Linux ARM64:
+
+```sh
+make build GOOS=linux GOARCH=arm64
+```
+
+The output is `./smarthealth` and may not run on the machine that built it if
+that machine has a different OS or architecture.
+
+`make packages VERSION=0.1.0` builds release artifacts for all four supported
+Linux architectures: `amd64`, `arm64`, `armhf` and `i386`. It writes Debian
+packages, standalone `.tar.gz` archives and `checksums.txt` to `dist/`. This
+target does not use `GOOS` or `GOARCH` to select one architecture. It requires
+Bash, `dpkg-deb` with `--root-owner-group`, `tar`, `gzip`, `cmp` and `shasum`.
+
+On Debian, install build-essential, git, dpkg-dev and libdigest-sha-perl plus
+a suitable Go toolchain. No root access is needed to build the packages.
 
 See [contributing](CONTRIBUTING.md) for fixtures, testing and releases.
 Distributed under the [MIT license](LICENSE).
