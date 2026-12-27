@@ -29,6 +29,7 @@ Read SMART data once. With no input, discover devices using smartctl.
   -w, --warnings-only     Only problematic attributes
   -a, --all               Include supplementary and vendor attributes
       --json              Versioned JSON with all measured attributes
+      --celsius           Use °C for text reports
       --fahrenheit        Use °F for text reports (JSON stays in °C)
       --no-color          Disable terminal colors
       --timeout DURATION  Per-command timeout (default 30s)
@@ -68,11 +69,13 @@ func (a App) Run(ctx context.Context, args []string) int {
 	flags.Usage = func() { fmt.Fprint(a.Err, usage) }
 	var kind, fromFile, since string
 	var machine, noColor, help, version, kindSet bool
+	var celsius, fahrenheit bool
 	for key, target := range map[string]*bool{
 		"s": &t.Summary, "summary": &t.Summary,
 		"w": &t.Warnings, "warnings-only": &t.Warnings,
 		"a": &t.All, "all": &t.All,
-		"json": &machine, "fahrenheit": &t.Fahrenheit, "no-color": &noColor,
+		"json": &machine, "no-color": &noColor,
+		"celsius": &celsius, "fahrenheit": &fahrenheit,
 		"version": &version, "v": &version,
 		"help": &help, "h": &help,
 	} {
@@ -98,6 +101,10 @@ func (a App) Run(ctx context.Context, args []string) int {
 		_, err := fmt.Fprintf(t.Out, "smarthealth %s (commit %s, built %s)\n", a.Version, a.Commit, a.Built)
 		return a.outputStatus(0, err)
 	}
+	if celsius && fahrenheit {
+		fmt.Fprintln(a.Err, "Use only one of --celsius and --fahrenheit.")
+		return 4
+	}
 	if fromFile != "" && (flags.NArg() != 0 || kindSet) {
 		fmt.Fprintln(a.Err, "Use --from-file without device paths or -d/--device-type.")
 		return 4
@@ -115,6 +122,7 @@ func (a App) Run(ctx context.Context, args []string) int {
 		return 4
 	}
 	t.Color = t.Color && !noColor
+	t.Fahrenheit = fahrenheit
 	var devices []smartctl.Device
 	for _, path := range flags.Args() {
 		if !strings.HasPrefix(path, "/dev/") {

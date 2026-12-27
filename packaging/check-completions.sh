@@ -20,6 +20,15 @@ _smarthealth
 COMP_WORDS=(smarthealth --summary --js)
 _smarthealth
 [[ ${#COMPREPLY[@]} == 0 ]]
+COMP_WORDS=(smarthealth --summary --ce)
+_smarthealth
+[[ ${COMPREPLY[*]} == --celsius ]]
+COMP_WORDS=(smarthealth --fahrenheit --ce)
+_smarthealth
+[[ ${#COMPREPLY[@]} == 0 ]]
+COMP_WORDS=(smarthealth --celsius --fa)
+_smarthealth
+[[ ${#COMPREPLY[@]} == 0 ]]
 COMP_WORDS=(smarthealth --from-file "$bash_file")
 _smarthealth
 [[ ${COMPREPLY[0]} == "$bash_file" ]]
@@ -40,6 +49,9 @@ zsh -f -c 'autoload -Uz compinit; compinit -D -u; [[ ${_comps[smarthealth]} == _
 fish -n "$fish_file"
 fish -c 'complete -C "smarthealth -d sntr" | string match -q "sntrealtek*"'
 fish -c 'complete -C "smarthealth completion z" | string match -q "zsh*"'
+fish -c 'complete -C "smarthealth --summary --ce" | string match -q -- "--celsius*"'
+fish -c 'not complete -C "smarthealth --fahrenheit --ce" | string match -q -- "--celsius*"'
+fish -c 'not complete -C "smarthealth --celsius --fa" | string match -q -- "--fahrenheit*"'
 fish -c 'complete -C "smarthealth --from-file - --si" | string match -q -- "--since*"'
 fish -c 'not complete -C "smarthealth --since earlier.json --si" | string match -q -- "--since*"'
 fish -c 'complete -C "smarthealth --since $argv[1]" | string match -q -- "$argv[1]*"' "$fish_file"

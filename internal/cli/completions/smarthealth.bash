@@ -2,7 +2,7 @@ _smarthealth() {
     local cur=${COMP_WORDS[COMP_CWORD]} prev=${COMP_WORDS[COMP_CWORD-1]}
     local types='auto ata sat scsi nvme sntasmedia sntjmicron sntrealtek'
     local times='5s 10s 30s 1m 2m' choices='' prefix='' item word i
-    local summary=0 filters=0 warnings=0 paths=0 offline=0 typed=0 since=0 stdin=0
+    local summary=0 filters=0 warnings=0 paths=0 offline=0 typed=0 since=0 stdin=0 unit=0
     COMPREPLY=()
     if [[ ${COMP_WORDS[1]} == completion && $COMP_CWORD -gt 1 ]]; then
         (( COMP_CWORD == 2 )) || return 0
@@ -19,6 +19,7 @@ _smarthealth() {
                 -s|--summary) summary=1 ;;
                 -w|--warnings-only) filters=1; warnings=1 ;;
                 -a|--all|--json) filters=1 ;;
+                --celsius|--fahrenheit) unit=1 ;;
                 -h|--help|-v|--version) return 0 ;;
             esac
         done
@@ -43,7 +44,8 @@ _smarthealth() {
                 -d|--device-type) choices=$types ;;
                 --timeout) choices=$times ;;
                 *)
-                    choices='--timeout --fahrenheit --no-color -h --help -v --version'
+                    choices='--timeout --no-color -h --help -v --version'
+                    if (( ! unit )); then choices+=' --celsius --fahrenheit'; fi
                     if (( ! offline && ! typed )); then choices+=' --from-file'; fi
                     if (( ! offline )); then choices+=' -d --device-type /dev/'; fi
                     if (( ! since && ! summary && ! warnings )); then choices+=' --since'; fi

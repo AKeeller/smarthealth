@@ -97,7 +97,22 @@ func TestApp(t *testing.T) {
 	}
 }
 
-func TestFahrenheit(t *testing.T) {
+func TestConflictingTemperatureFlags(t *testing.T) {
+	for _, args := range []string{
+		"--celsius --fahrenheit",
+		"--fahrenheit --celsius /dev/sda",
+		"--from-file - --json --celsius --fahrenheit",
+	} {
+		in := strings.NewReader("unread")
+		got := runCLI(t, App{In: in}, strings.Fields(args)...)
+		if got.code != 4 || got.out != "" || in.Len() != len("unread") ||
+			!strings.Contains(got.stderr, "--celsius") || !strings.Contains(got.stderr, "--fahrenheit") {
+			t.Errorf("%s: %+v", args, got)
+		}
+	}
+}
+
+func TestTemperatureFlags(t *testing.T) {
 	for _, tc := range []struct {
 		current, flag, want string
 		code                int
@@ -126,8 +141,13 @@ func TestFahrenheit(t *testing.T) {
 			if !strings.Contains(got, tc.want) || strings.Contains(got, "°C") || tc.current == "null" && strings.Contains(got, "°F") {
 				t.Fatal(got)
 			}
-			if run("--json", "--fahrenheit") != run("--json") {
-				t.Error("--fahrenheit changed the JSON report")
+			got = run("--celsius", tc.flag)
+			if strings.Contains(got, "°F") || tc.current != "null" && !strings.Contains(got, tc.current+"°C") {
+				t.Fatal(got)
+			}
+			wantJSON := run("--json")
+			if run("--json", "--fahrenheit") != wantJSON || run("--json", "--celsius") != wantJSON {
+				t.Error("temperature flag changed the JSON report")
 			}
 		})
 	}
