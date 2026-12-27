@@ -32,6 +32,24 @@ func TestOutputFailure(t *testing.T) {
 	}
 }
 
+func TestSummaryDiagnosticCleansDevicePath(t *testing.T) {
+	const path = "/dev/disk\nline\x1b[31m"
+	var out, stderr strings.Builder
+	app := App{Err: &stderr}
+	app.Terminal.Out = &out
+	app.Client.Run = func(_ context.Context, args ...string) ([]byte, int, error) {
+		if got := args[len(args)-1]; got != path {
+			t.Fatalf("changed device argument to %q", got)
+		}
+		return []byte(`{"smartctl":{"exit_status":2}}`), 2, nil
+	}
+	code := app.Run(t.Context(), []string{"--summary", path})
+	if code != 3 || strings.Contains(out.String()+stderr.String(), "\x1b") ||
+		strings.Count(stderr.String(), "\n") != 1 || !strings.Contains(stderr.String(), "incomplete diagnostics") {
+		t.Fatalf("exit %d, stdout %q, stderr %q", code, out.String(), stderr.String())
+	}
+}
+
 func TestApp(t *testing.T) {
 	var buf strings.Builder
 	app := App{Err: &buf}

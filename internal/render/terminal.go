@@ -28,7 +28,8 @@ func (t Terminal) paint(s string) string {
 	return s
 }
 
-func clean(s string) string {
+// Sanitize replaces control characters and unsupported glyphs in terminal text.
+func Sanitize(s string) string {
 	return strings.Map(func(r rune) rune {
 		if !unicode.IsPrint(r) {
 			return ' '
@@ -41,7 +42,7 @@ func clean(s string) string {
 	}, s)
 }
 func wrap(s string, width int) []string {
-	s = strings.Trim(clean(s), " ")
+	s = strings.Trim(Sanitize(s), " ")
 	// Most cells already fit and have no whitespace to collapse.
 	if utf8.RuneCountInString(s) <= width && !strings.Contains(s, "  ") {
 		return []string{s}

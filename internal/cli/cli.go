@@ -121,7 +121,7 @@ func (a App) Run(ctx context.Context, args []string) int {
 			r.Attributes = filtered
 		}
 		if t.Summary && r.Diagnostics != health.Complete {
-			fmt.Fprintf(a.Err, "%s has incomplete diagnostics; run without --summary for details.\n", d.Path)
+			fmt.Fprintf(a.Err, "%s has incomplete diagnostics; run without --summary for details.\n", render.Sanitize(d.Path))
 		}
 		out.Devices = append(out.Devices, r)
 	}
