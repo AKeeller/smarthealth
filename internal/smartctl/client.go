@@ -1,9 +1,11 @@
 package smartctl
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os/exec"
 	"strings"
 	"time"
@@ -46,7 +48,13 @@ func (c Client) query(parent context.Context, args ...string) (Object, int, erro
 	if err != nil {
 		return nil, 0, err
 	}
-	data, err := Decode(raw)
+	return decodeOutput(bytes.NewReader(raw), status)
+}
+
+// Saved captures have only the embedded exit mask. Live reads may also have
+// process exit bits from a wrapper. Keep usable measurements in either case.
+func decodeOutput(r io.Reader, status int) (Object, int, error) {
+	data, err := decode(r)
 	if code, ok := data.Child("smartctl").Int("exit_status"); ok && code >= 0 && code <= 255 {
 		status |= int(code)
 	}
@@ -63,6 +71,45 @@ func (c Client) query(parent context.Context, args ...string) (Object, int, erro
 	}
 	return data, status, err
 }
+
+// ParseCapture reads one device's smartctl JSON. Input errors are separate
+// from recorded command failures, which belong to the result being assessed.
+func ParseCapture(r io.Reader) (Result, error) {
+	data, status, err := decodeOutput(r, 0)
+	if data == nil {
+		return Result{}, err
+	}
+	if _, ok := data["schema_version"]; ok {
+		return Result{}, errors.New("this is a smarthealth report; supply a raw smartctl -a -j capture")
+	}
+	if _, ok := data["devices"]; ok {
+		return Result{}, errors.New("expected a single smartctl -a -j device capture, got a scan listing")
+	}
+	if status == 0 && err == nil && !data.hasDeviceData() {
+		return Result{}, errors.New("expected a smartctl -a -j device capture")
+	}
+	dev := data.Child("device")
+	name := dev.Text("name")
+	if strings.TrimSpace(name) == "" {
+		name = "offline"
+	}
+	return Result{Device: Device{Path: name, Type: dev.Text("type")}, Data: data, Exit: status, Err: err}, nil
+}
+
+func (o Object) hasDeviceData() bool {
+	for _, key := range []string{
+		"device", "smart_status", "smart_support", "temperature", "model_name",
+		"ata_smart_attributes", "ata_smart_self_test_log", "ata_device_statistics",
+		"nvme_smart_health_information_log", "nvme_self_test_log",
+		"scsi_error_counter_log", "scsi_grown_defect_list", "scsi_self_test_0",
+	} {
+		if o[key] != nil {
+			return true
+		}
+	}
+	return false
+}
+
 func (c Client) Scan(ctx context.Context) ([]Device, error) {
 	o, status, err := c.query(ctx, "--scan-open", "-j")
 	// Rows skips non-objects, but a skipped device makes the scan incomplete.

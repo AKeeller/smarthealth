@@ -12,7 +12,11 @@ import (
 type Object map[string]any
 
 func Decode(data []byte) (Object, error) {
-	d := json.NewDecoder(bytes.NewReader(data))
+	return decode(bytes.NewReader(data))
+}
+
+func decode(r io.Reader) (Object, error) {
+	d := json.NewDecoder(r)
 	d.UseNumber()
 	var o Object
 	if d.Decode(&o) != nil || len(o) == 0 || d.Decode(new(any)) != io.EOF {
