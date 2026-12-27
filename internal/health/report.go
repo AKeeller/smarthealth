@@ -74,6 +74,7 @@ type Report struct {
 
 	SSD          bool         `json:"-"`
 	ThermalLimit ThermalLimit `json:"-"`
+	writes       writeCounter
 }
 
 func (a Attribute) Problem() bool { return a.Status != Good && a.Status != Info }

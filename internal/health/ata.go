@@ -3,6 +3,7 @@ package health
 import (
 	"fmt"
 	"math"
+	"math/big"
 	"strconv"
 	"strings"
 
@@ -57,6 +58,7 @@ func (r *Report) ata(o smartctl.Object, p Policy) bool {
 	sectorSize, _ := o.Int("logical_block_size")
 	read, hasRead := ataBytes(o, sectorSize, 0x28)
 	written, hasWritten := ataBytes(o, sectorSize, 0x18)
+	writeSource := "ata_device_statistics"
 	qvo := ssd && strings.HasPrefix(r.Model, "Samsung SSD 870 QVO ") && sectorSize == 512
 	for _, a := range o.Child("ata_smart_attributes").Rows("table") {
 		id, valid := a.Int("id")
@@ -138,6 +140,7 @@ func (r *Report) ata(o smartctl.Object, p Policy) bool {
 			if qvo && id == 241 && simple && n < 1<<48 {
 				if !hasWritten {
 					written, hasWritten = n*512, true
+					writeSource = key
 				}
 				msg = "512 bytes per LBA"
 			}
@@ -160,6 +163,7 @@ func (r *Report) ata(o smartctl.Object, p Policy) bool {
 		r.add("data_read", "Data read", "usage", read, "bytes", Info, "Lifetime host reads")
 	}
 	if hasWritten {
+		r.writes = writeCounter{big.NewInt(written), writeSource}
 		r.add("data_written", "Data written", "usage", written, "bytes", Info, "Lifetime host writes")
 	}
 	for _, kind := range []string{"extended", "summary"} {

@@ -110,6 +110,9 @@ func (r *Report) nvme(o smartctl.Object, p Policy) bool {
 		if c.unit == "bytes" {
 			n.Mul(n, big.NewInt(512000))
 		}
+		if c.id == "data_units_written" {
+			r.writes = writeCounter{n, c.id}
+		}
 		if c.id == "media_errors" {
 			media = true
 		}
