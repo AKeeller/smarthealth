@@ -42,12 +42,18 @@ func (t Terminal) PrintMarkdown(reports []health.Report, scanError string) error
 		return out.Flush()
 	}
 
-	fmt.Fprintln(out, "\n| Device | Health | Diagnostics | Temperature | Endurance left | Capacity | Model |")
-	fmt.Fprintln(out, "| --- | --- | --- | ---: | ---: | ---: | --- |")
+	overviewRow := func(cells ...string) {
+		if t.OmitModelColumn {
+			cells = cells[:len(cells)-1]
+		}
+		fmt.Fprintf(out, "| %s |\n", strings.Join(cells, " | "))
+	}
+	fmt.Fprintln(out)
+	overviewRow("Device", "Health", "Diagnostics", "Temperature", "Endurance left", "Capacity", "Model")
+	overviewRow("---", "---", "---", "---:", "---:", "---:", "---")
 	for _, r := range reports {
 		capacity, temp, wear := t.metrics(r)
-		fmt.Fprintf(out, "| %s | **%s** | %s | %s | %s | %s | %s |\n",
-			markdownText(r.Device), r.Health, r.Diagnostics, temp, wear, capacity, cmp.Or(markdownText(r.Model), "—"))
+		overviewRow(markdownText(r.Device), "**"+r.Health+"**", r.Diagnostics, temp, wear, capacity, cmp.Or(markdownText(r.Model), "—"))
 	}
 	if t.Summary {
 		return out.Flush()

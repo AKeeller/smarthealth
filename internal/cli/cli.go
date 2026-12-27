@@ -220,6 +220,7 @@ func (a App) report(t reportOptions, reports []health.Report, scanErr error) int
 	}
 	if t.redact {
 		out.redact()
+		t.OmitModelColumn = true
 	}
 	code := 0
 	rank := [...]int{0, 2, 3, 1}

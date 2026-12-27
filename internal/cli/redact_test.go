@@ -50,6 +50,11 @@ func TestRedactReports(t *testing.T) {
 			if strings.Contains(mode, "--summary") && !strings.Contains(got.stderr, "Disk 2 has incomplete diagnostics") {
 				t.Fatal(got)
 			}
+			if strings.Contains(mode, "--summary") || strings.Contains(mode, "--markdown") {
+				if strings.Contains(strings.ToLower(got.out), "model") {
+					t.Fatal("empty model column", got.out)
+				}
+			}
 			if (mode == "" || mode == "--markdown") && !strings.Contains(got.out, "202.3 TB") {
 				t.Fatal("lost model-specific write total", got)
 			}

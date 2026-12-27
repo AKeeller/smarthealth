@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -19,6 +20,7 @@ type Terminal struct {
 	Width                         int
 	Color, All, Warnings, Summary bool
 	Fahrenheit                    bool
+	OmitModelColumn               bool
 }
 
 func (t Terminal) paint(s string) string {
@@ -161,6 +163,14 @@ func (t Terminal) metrics(r health.Report) (capacity, temp, wear string) {
 	}
 	return
 }
+func (t Terminal) summaryRow(cells ...string) {
+	if t.OmitModelColumn {
+		t.row([]int{12, 9, 6, 6, 8, 4}, slices.Delete(cells, 1, 2)...)
+		return
+	}
+	t.row([]int{12, t.Width - 57, 9, 6, 6, 8, 4}, cells...)
+}
+
 func (t Terminal) Print(reports []health.Report) error {
 	// Buffer the many short lines. Flush also reports earlier write failures.
 	out := bufio.NewWriter(t.Out)
@@ -170,9 +180,8 @@ func (t Terminal) Print(reports []health.Report) error {
 	}
 	t.Width = min(t.Width, 120)
 	compact := t.Width < 72
-	widths := []int{12, t.Width - 57, 9, 6, 6, 8, 4}
 	if t.Summary && !compact {
-		t.row(widths, "DEVICE", "MODEL", "CAPACITY", "TEMP", "LEFT", "HEALTH", "DATA")
+		t.summaryRow("DEVICE", "MODEL", "CAPACITY", "TEMP", "LEFT", "HEALTH", "DATA")
 	}
 	for i, r := range reports {
 		if i > 0 && (!t.Summary || compact) {
@@ -181,7 +190,7 @@ func (t Terminal) Print(reports []health.Report) error {
 		cap, temp, wear := t.metrics(r)
 		if t.Summary && !compact {
 			coverage := map[string]string{health.Complete: "FULL", health.Partial: "PART", health.Unavailable: "NONE"}[r.Diagnostics]
-			t.row(widths, r.Device, r.Model, cap, temp, wear, r.Health, coverage)
+			t.summaryRow(r.Device, r.Model, cap, temp, wear, r.Health, coverage)
 			continue
 		}
 		title := r.Device
