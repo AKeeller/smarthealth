@@ -48,31 +48,36 @@ func Analyze(in smartctl.Result, p Policy) Report {
 			r.Protocol = "SCSI"
 		}
 	}
-	core := false
+	// A failed command may still return individual measurements. Suppress
+	// missing-field noise on access failures, but assess any evidence we got.
 	hasLog := o["nvme_smart_health_information_log"] != nil || o["ata_smart_attributes"] != nil || o["scsi_error_counter_log"] != nil
-	if hasLog || (o != nil && !disabled && (in.Err == nil || r.Passed != nil)) {
+	expectCore := hasLog || (o != nil && !disabled && (in.Err == nil || r.Passed != nil))
+	if expectCore || o["temperature"] != nil {
 		r.thermal(o, p)
-		switch r.Protocol {
-		case "NVMe":
+	}
+	core := false
+	switch r.Protocol {
+	case "NVMe":
+		if expectCore || o.Child("smart_status")["nvme"] != nil {
 			core = r.nvme(o, p)
-		case "ATA":
-			core = r.ata(o, p)
-		case "SCSI":
-			core = r.scsi(o)
 		}
-		if r.Protocol != "NVMe" {
-			if n, ok := o.Child("power_on_time").Int("hours"); ok && n >= 0 {
-				r.add("power_on_hours", "Power-on hours", "usage", n, "h", Info, "Lifetime operation")
-			}
-			if n, ok := o.Int("power_cycle_count"); ok && n >= 0 {
-				r.add("power_cycles", "Power cycles", "power", n, "", Info, "Lifetime power cycles")
-				r.detail()
-			}
+	case "ATA":
+		core = r.ata(o, p)
+	case "SCSI":
+		core = r.scsi(o)
+	}
+	if r.Protocol != "NVMe" {
+		if n, ok := o.Child("power_on_time").Int("hours"); ok && n >= 0 {
+			r.add("power_on_hours", "Power-on hours", "usage", n, "h", Info, "Lifetime operation")
 		}
-		r.tests(o)
-		if !core {
-			r.missing("coverage", "Core diagnostics", "Insufficient SMART measurements")
+		if n, ok := o.Int("power_cycle_count"); ok && n >= 0 {
+			r.add("power_cycles", "Power cycles", "power", n, "", Info, "Lifetime power cycles")
+			r.detail()
 		}
+	}
+	r.tests(o)
+	if !core && expectCore {
+		r.missing("coverage", "Core diagnostics", "Insufficient SMART measurements")
 	}
 	if !core || r.Temperature == nil || r.Passed == nil || disabled || in.Err != nil {
 		if r.Health == Good {

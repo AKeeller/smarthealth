@@ -2,6 +2,7 @@ package health
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"smarthealth/internal/smartctl"
@@ -180,6 +181,34 @@ func TestMissingAndFailed(t *testing.T) {
 		if got := Analyze(smartctl.Result{Data: o}, DefaultPolicy()); got.Code() != 2 {
 			t.Fatal(got)
 		}
+	}
+}
+
+func TestPartialSnapshotFindings(t *testing.T) {
+	accessErr := errors.New("access failed")
+	for _, tc := range []struct {
+		data, finding, want string
+	}{
+		{`{"device":{"protocol":"ATA"},"temperature":{"current":65}}`, "temperature", Critical},
+		{`{"device":{"protocol":"NVMe"},"smart_status":{"nvme":{"value":8}}}`, "critical_warning", Critical},
+		{`{"device":{"protocol":"SCSI"},"scsi_grown_defect_list":3}`, "scsi_grown", Warning},
+		{`{"device":{"protocol":"SCSI"},"scsi_self_test_0":{"result":{"value":5}}}`, "last_attempt", Warning},
+	} {
+		t.Run(tc.finding, func(t *testing.T) {
+			o, err := smartctl.Decode([]byte(tc.data))
+			if err != nil {
+				t.Fatal(err)
+			}
+			r := Analyze(smartctl.Result{Data: o, Exit: 2, Err: accessErr}, DefaultPolicy())
+			if r.Health != tc.want || r.Diagnostics != Partial ||
+				get(t, r, tc.finding).Status != tc.want || get(t, r, "collection").Status != Unknown {
+				t.Fatal(r)
+			}
+		})
+	}
+	r := Analyze(smartctl.Result{Exit: 2, Err: accessErr}, DefaultPolicy())
+	if r.Code() != 3 || r.Diagnostics != Unavailable || len(r.Attributes) != 1 || r.Attributes[0].ID != "collection" {
+		t.Fatal(r)
 	}
 }
 

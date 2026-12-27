@@ -27,7 +27,9 @@ is PARTIAL. If neither a core set nor usable health or temperature evidence
 is available, coverage can be UNAVAILABLE. Partial command failures, invalid
 counters, conflicting masks and absent NVMe error-log or shutdown counts also
 mark coverage partial. A positive finding remains actionable even with missing
-data. Unreported optional measurements are omitted. An unknown attribute can
+data. If collection fails, we still assess returned evidence such as a high
+temperature, an NVMe warning mask, grown defects or a failed self-test.
+Unreported optional measurements are omitted. An unknown attribute can
 also mean an inconclusive test without loss of core coverage.
 
 ## Collection and exit bits
