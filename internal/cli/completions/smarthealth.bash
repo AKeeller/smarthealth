@@ -2,7 +2,7 @@ _smarthealth() {
     local cur=${COMP_WORDS[COMP_CWORD]} prev=${COMP_WORDS[COMP_CWORD-1]}
     local types='auto ata sat scsi nvme sntasmedia sntjmicron sntrealtek'
     local times='5s 10s 30s 1m 2m' choices='' prefix='' item word i
-    local summary=0 filters=0 warnings=0 paths=0 offline=0 typed=0 since=0
+    local summary=0 filters=0 warnings=0 paths=0 offline=0 typed=0 since=0 stdin=0
     COMPREPLY=()
     if [[ ${COMP_WORDS[1]} == completion && $COMP_CWORD -gt 1 ]]; then
         (( COMP_CWORD == 2 )) || return 0
@@ -10,6 +10,7 @@ _smarthealth() {
     else
         for ((i=1; i<COMP_CWORD; i++)); do
             word=${COMP_WORDS[i]}
+            if [[ $word == - || $word == --from-file=- || $word == --since=- ]]; then stdin=1; fi
             case $word in
                 --from-file|--from-file=*) offline=1 ;;
                 --since|--since=*) since=1 ;;
@@ -35,7 +36,7 @@ _smarthealth() {
             case $prev in
                 --from-file|--since)
                     compopt -o filenames 2>/dev/null || true
-                    if [[ -z $cur || $cur == - ]]; then COMPREPLY+=("${prefix}-"); fi
+                    if (( ! stdin )) && [[ -z $cur || $cur == - ]]; then COMPREPLY+=("${prefix}-"); fi
                     while IFS= read -r item; do COMPREPLY+=("$prefix$item"); done < <(compgen -f -- "$cur")
                     return 0
                     ;;
