@@ -19,6 +19,10 @@ diagnostics. Drive identification, model-specific rules and matching for
 daily writes use the original data. Numbered labels last for one report.
 Redaction does not modify the source capture. Keep that file private.
 
+Detailed terminal and Markdown reports show power cycles by default.
+A reported zero is distinct from an absent counter, which is omitted.
+The count is informational and does not affect the health grade.
+
 ## Coverage
 
 COMPLETE means the core checks below were possible. Optional logs and counters

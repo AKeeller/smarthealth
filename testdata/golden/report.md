@@ -24,6 +24,7 @@
 | Data read | 8.1 TB | INFO | Lifetime host reads |
 | Data written | 2.0 TB | INFO | Lifetime host writes |
 | Power-on hours | 12,173 h | INFO | 1.4 years of operation |
+| Power cycles | 30 | INFO | Lifetime power cycles |
 
 ### Recommendations
 

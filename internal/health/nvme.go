@@ -92,7 +92,7 @@ func (r *Report) nvme(o smartctl.Object, p Policy) bool {
 		{"host_writes", "Host write commands", "", "usage", "Lifetime write commands", true},
 		{"controller_busy_time", "Controller busy time", "min", "usage", "Processing I/O", true},
 		{"power_on_hours", "Power-on hours", "h", "usage", "Lifetime operation", false},
-		{"power_cycles", "Power cycles", "", "power", "Lifetime power cycles", true},
+		{"power_cycles", "Power cycles", "", "power", "Lifetime power cycles", false},
 		{"unsafe_shutdowns", "Unsafe shutdowns", "", "power", "Unclean shutdown history", false},
 		{"media_errors", "Media errors", "", "media", "Media or integrity errors recorded", false},
 		{"num_err_log_entries", "Error log entries", "", "diagnostics", "Historical entries; inspect error log", true},

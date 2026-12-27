@@ -38,6 +38,9 @@ Lifetime host writes
 Power-on hours · 12,173 h       INFO
 1.4 years of operation
 
+Power cycles · 30               INFO
+Lifetime power cycles
+
 
 Recommendations
 • Check for recurring unsafe shutdowns.

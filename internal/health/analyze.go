@@ -85,7 +85,6 @@ func Analyze(in smartctl.Result, p Policy) Report {
 		}
 		if n, ok := o.Int("power_cycle_count"); ok && n >= 0 {
 			r.add("power_cycles", "Power cycles", "power", n, "", Info, "Lifetime power cycles")
-			r.detail()
 		}
 	}
 	r.tests(o)

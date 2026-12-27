@@ -114,8 +114,9 @@ to saved captures and redirected text. Fahrenheit readings and limits are
 rounded to the nearest whole degree. JSON always uses Celsius. Raw vendor
 values in `--all` stay unchanged.
 
-Detailed NVMe and SATA SSD reports group wear, lifetime host I/O and
-power-on time under **SSD STATISTICS** when available. Use `--all` to see
+Detailed reports show power cycles by default when available. NVMe and
+SATA SSD reports group them with power-on hours, wear and lifetime host
+I/O under **SSD STATISTICS**. Use `--all` to see
 individual NVMe temperature sensors. The composite temperature determines
 thermal status. Unverified vendor units stay labeled, and missing totals
 are omitted.

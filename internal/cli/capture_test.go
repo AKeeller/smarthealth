@@ -196,3 +196,31 @@ func TestInterruptWhileReadingStdin(t *testing.T) {
 		t.Fatal("canceled command still waiting for EOF")
 	}
 }
+
+func TestPowerCyclesVisibility(t *testing.T) {
+	for _, tc := range []struct {
+		name, raw, want string
+	}{
+		{"zero", `{"device":{"protocol":"ATA"},"power_cycle_count":0}`, "Power cycles 0 INFO"},
+		{"missing", `{"device":{"protocol":"ATA"}}`, ""},
+		{"nvme", `{"nvme_smart_health_information_log":{"power_cycles":1234}}`, "Power cycles 1,234 INFO"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			for _, flag := range []string{"", "--all", "--summary", "--warnings-only"} {
+				app := App{In: strings.NewReader(tc.raw)}
+				got := runCLI(t, app, append([]string{"--from-file", "-"}, strings.Fields(flag)...)...)
+				out := strings.Join(strings.Fields(got.out), " ")
+				if got.code == 4 || out == "" {
+					t.Fatal(flag, got)
+				}
+				if tc.want == "" || flag == "--summary" || flag == "--warnings-only" {
+					if strings.Contains(out, "Power cycles") {
+						t.Errorf("%s unexpected power cycles in %s", flag, out)
+					}
+				} else if strings.Count(out, "Power cycles") != 1 || !strings.Contains(out, tc.want) {
+					t.Errorf("%s expected %q once in %s", flag, tc.want, out)
+				}
+			}
+		})
+	}
+}
