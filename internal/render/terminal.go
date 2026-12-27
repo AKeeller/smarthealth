@@ -227,14 +227,14 @@ func (t Terminal) Print(reports []health.Report) error {
 			continue
 		}
 		fmt.Fprintln(t.Out)
-		var w []int
+		var table attributeTable
 		if !compact {
-			w = t.attributeWidths(&r)
-			t.row(w, "ATTRIBUTE", "VALUE", "STATUS", "INTERPRETATION")
+			table = t.layoutAttributes(&r)
+			t.row(table.widths, "ATTRIBUTE", "VALUE", "STATUS", "INTERPRETATION")
 		}
-		count := t.attributeRows(&r, w, false)
+		count := t.attributeRows(&r, table, false)
 		if r.SSD && !t.Warnings {
-			count += t.attributeRows(&r, w, true)
+			count += t.attributeRows(&r, table, true)
 		}
 		if count == 0 {
 			t.line("No matching findings.")
@@ -254,21 +254,31 @@ func (t Terminal) visible(a health.Attribute) bool {
 	return a.Problem() || !t.Warnings && (!a.Detail || t.All)
 }
 
+type attributeTable struct {
+	widths []int
+	values []string // Formatted values indexed by position in Report.Attributes.
+}
+
 // Both sections share a layout. Give long values unused name padding first,
 // then borrow from the interpretation without splitting its heading.
-func (t Terminal) attributeWidths(r *health.Report) []int {
+func (t Terminal) layoutAttributes(r *health.Report) attributeTable {
 	const name, value, status, gaps = 22, 12, 8, 3 * 2
+	values := make([]string, len(r.Attributes))
 	longestName, longestValue := len("SSD STATISTICS"), value
-	for _, a := range r.Attributes {
+	for i, a := range r.Attributes {
 		if t.visible(a) {
+			values[i] = t.value(a)
 			longestName = max(longestName, utf8.RuneCountInString(a.Name))
-			longestValue = max(longestValue, utf8.RuneCountInString(t.value(a)))
+			longestValue = max(longestValue, utf8.RuneCountInString(values[i]))
 		}
 	}
 	spare := min(max(0, name-longestName), longestValue-value)
 	available := t.Width - (name - spare) - status - gaps
 	valueWidth := min(longestValue, available-len("INTERPRETATION"))
-	return []int{name - spare, valueWidth, status, available - valueWidth}
+	return attributeTable{
+		widths: []int{name - spare, valueWidth, status, available - valueWidth},
+		values: values,
+	}
 }
 
 // Text and Markdown use the same filters and group SSD statistics separately.
@@ -300,10 +310,10 @@ func (t Terminal) interpretation(r *health.Report, a health.Attribute) string {
 	return a.Interpretation
 }
 
-func (t Terminal) attributeRows(r *health.Report, widths []int, statistics bool) int {
-	compact := t.Width < 72
+func (t Terminal) attributeRows(r *health.Report, table attributeTable, statistics bool) int {
+	compact := table.widths == nil
 	count := 0
-	for _, a := range r.Attributes {
+	for i, a := range r.Attributes {
 		if !t.showAttribute(r, a, statistics) {
 			continue
 		}
@@ -313,15 +323,15 @@ func (t Terminal) attributeRows(r *health.Report, widths []int, statistics bool)
 				fmt.Fprintln(t.Out)
 			} else {
 				fmt.Fprintln(t.Out)
-				t.row(widths, "SSD STATISTICS", "VALUE", "STATUS", "INTERPRETATION")
+				t.row(table.widths, "SSD STATISTICS", "VALUE", "STATUS", "INTERPRETATION")
 			}
 		}
 		count++
-		val := t.value(a)
 		msg := t.interpretation(r, a)
 		if !compact {
-			t.row(widths, a.Name, val, a.Status, msg)
+			t.row(table.widths, a.Name, table.values[i], a.Status, msg)
 		} else {
+			val := t.value(a)
 			if t.Width >= 24 {
 				t.row([]int{t.Width - 10, 8}, a.Name+" · "+val, a.Status)
 			} else {
