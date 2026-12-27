@@ -5,10 +5,12 @@ import (
 	"bufio"
 	"fmt"
 	"io"
-	"smarthealth/internal/health"
 	"strconv"
 	"strings"
 	"unicode"
+	"unicode/utf8"
+
+	"smarthealth/internal/health"
 )
 
 type Terminal struct {
@@ -39,9 +41,14 @@ func clean(s string) string {
 	}, s)
 }
 func wrap(s string, width int) []string {
+	s = strings.Trim(clean(s), " ")
+	// Most cells already fit and have no whitespace to collapse.
+	if utf8.RuneCountInString(s) <= width && !strings.Contains(s, "  ") {
+		return []string{s}
+	}
 	var lines []string
 	var line []rune
-	for _, word := range strings.Fields(clean(s)) {
+	for word := range strings.FieldsSeq(s) {
 		w := []rune(word)
 		if len(line) > 0 && len(line)+1+len(w) > width {
 			lines = append(lines, string(line))
@@ -73,15 +80,17 @@ func (t Terminal) row(widths []int, cells ...string) {
 		height = max(height, len(cols[i]))
 	}
 	for j := range height {
-		var parts []string
+		// Defer padding until the next nonempty cell to avoid trailing spaces.
+		start, end := 0, 0
 		for i, col := range cols {
-			s := ""
-			if j < len(col) {
-				s = col[j]
+			if j < len(col) && col[j] != "" {
+				io.WriteString(t.Out, strings.Repeat(" ", start-end))
+				io.WriteString(t.Out, t.paint(col[j]))
+				end = start + utf8.RuneCountInString(col[j])
 			}
-			parts = append(parts, t.paint(s)+strings.Repeat(" ", widths[i]-len([]rune(s))))
+			start += widths[i] + 2
 		}
-		fmt.Fprintln(t.Out, strings.TrimRight(strings.Join(parts, "  "), " "))
+		io.WriteString(t.Out, "\n")
 	}
 }
 func bytes(n float64) string {

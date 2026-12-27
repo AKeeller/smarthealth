@@ -3,10 +3,12 @@ package render
 import (
 	"fmt"
 	"os"
-	"smarthealth/internal/health"
-	"smarthealth/internal/smartctl"
+	"slices"
 	"strings"
 	"testing"
+
+	"smarthealth/internal/health"
+	"smarthealth/internal/smartctl"
 )
 
 func fixtureReport(t testing.TB, name string) health.Report {
@@ -43,6 +45,24 @@ func BenchmarkTerminal(b *testing.B) {
 			}
 			b.ReportMetric(float64(calls)/float64(b.N), "writes/op")
 		})
+	}
+}
+
+func TestWrap(t *testing.T) {
+	for _, tc := range []struct {
+		text  string
+		width int
+		want  []string
+	}{
+		{"  37°C  ", 4, []string{"37°C"}},
+		{"a\tb  c\n", 12, []string{"a b c"}},
+		{"a\x1b[31m界", 12, []string{"a [31m?"}},
+		{"a ███░░ b", 3, []string{"a", "███", "░░", "b"}},
+		{" ", 1, []string{""}},
+	} {
+		if got := wrap(tc.text, tc.width); !slices.Equal(got, tc.want) {
+			t.Errorf("wrap(%q, %d) = %q, want %q", tc.text, tc.width, got, tc.want)
+		}
 	}
 }
 
