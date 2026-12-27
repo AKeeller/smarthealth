@@ -227,6 +227,7 @@ func (t Terminal) Print(reports []health.Report) error {
 			continue
 		}
 		fmt.Fprintln(t.Out)
+		r.Attributes = displayAttributes(&r)
 		var table attributeTable
 		if !compact {
 			table = t.layoutAttributes(&r)
@@ -248,6 +249,31 @@ func (t Terminal) Print(reports []health.Report) error {
 		}
 	}
 	return out.Flush()
+}
+
+// ATA power counters can come from different places in the capture.
+// Keep them together after the other measurements without changing the
+// caller's report. Order rows before measuring their values.
+func displayAttributes(r *health.Report) []health.Attribute {
+	attrs := r.Attributes
+	if r.Protocol != "ATA" {
+		return attrs
+	}
+	rank := func(id string) int {
+		switch id {
+		case "power_on_hours":
+			return 1
+		case "power_cycles":
+			return 2
+		}
+		return 0
+	}
+	compare := func(a, b health.Attribute) int { return rank(a.ID) - rank(b.ID) }
+	if !slices.IsSortedFunc(attrs, compare) {
+		attrs = slices.Clone(attrs)
+		slices.SortStableFunc(attrs, compare)
+	}
+	return attrs
 }
 
 func (t Terminal) visible(a health.Attribute) bool {

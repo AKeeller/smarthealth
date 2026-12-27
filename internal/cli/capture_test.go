@@ -224,3 +224,26 @@ func TestPowerCyclesVisibility(t *testing.T) {
 		})
 	}
 }
+
+func TestATAPowerRowOrder(t *testing.T) {
+	// The drive supplies cycles in the ATA table and hours at the top level.
+	const raw = `{
+		"rotation_rate":0, "power_on_time":{"hours":120},
+		"ata_smart_attributes":{"table":[
+			{"id":12,"name":"Power_Cycle_Count","raw":{"value":7}},
+			{"id":241,"name":"Total_LBAs_Written","raw":{"value":987}}
+		]}
+	}`
+	for _, flag := range []string{"", "--all", "--markdown", "--markdown --all"} {
+		args := append([]string{"--from-file", "-"}, strings.Fields(flag)...)
+		got := runCLI(t, App{In: strings.NewReader(raw)}, args...)
+		rows := strings.Join(strings.Fields(strings.ReplaceAll(got.out, "|", " ")), " ")
+		for _, want := range []string{"Total LBAs Written 987 INFO", "Power-on hours 120 h INFO", "Power cycles 7 INFO"} {
+			var found bool
+			_, rows, found = strings.Cut(rows, want)
+			if !found {
+				t.Fatalf("%s missing or misplaced %q\n%s", flag, want, got.out)
+			}
+		}
+	}
+}

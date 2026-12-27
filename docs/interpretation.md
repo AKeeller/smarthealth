@@ -21,7 +21,9 @@ Redaction does not modify the source capture. Keep that file private.
 
 Detailed terminal and Markdown reports show power cycles by default.
 A reported zero is distinct from an absent counter, which is omitted.
-The count is informational and does not affect the health grade.
+The count is informational and does not affect the health grade. ATA
+reports keep power cycles after power-on hours even when one counter
+comes from the raw attribute table.
 
 ## Coverage
 

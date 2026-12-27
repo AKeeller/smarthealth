@@ -60,12 +60,12 @@ func (t Terminal) PrintMarkdown(reports []health.Report, scanError string) error
 		return out.Flush()
 	}
 
-	for i := range reports {
-		r := &reports[i]
+	for _, r := range reports {
+		r.Attributes = displayAttributes(&r)
 		fmt.Fprintf(out, "\n## %s\n", markdownText(r.Device))
-		count := t.markdownTable(r, false)
+		count := t.markdownTable(&r, false)
 		if r.SSD && !t.Warnings {
-			count += t.markdownTable(r, true)
+			count += t.markdownTable(&r, true)
 		}
 		if count == 0 {
 			fmt.Fprintln(out, "\nNo matching findings.")
