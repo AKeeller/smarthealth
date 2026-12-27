@@ -136,7 +136,9 @@ func (r *Report) tests(o smartctl.Object) {
 			value = "Unknown"
 		case code == 0:
 			status, value = Good, "Passed"
-		case r.Protocol == "NVMe" && code >= 5 && code <= 7, r.Protocol != "NVMe" && code >= 4 && code <= 8:
+		case r.Protocol == "NVMe" && code >= 5 && code <= 7,
+			r.Protocol == "SCSI" && code >= 4 && code <= 7,
+			r.Protocol == "ATA" && code >= 4 && code <= 8:
 			status, value = Warning, "Failed"
 		case code == 15:
 			value = "Running"

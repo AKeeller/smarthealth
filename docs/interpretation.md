@@ -145,7 +145,9 @@ errors alone are not failure evidence.
 Logs are newest first. We separate the latest logged attempt from the newest
 success, retaining test type and lifetime hours where available. ATA uses
 the status high nibble from the [ATA log](https://github.com/smartmontools/smartmontools/blob/main/src/ataprint.cpp).
-NVMe and SCSI use result codes directly. Zero is success. NVMe 5–7 and
-ATA/SCSI 4–8 on the latest attempt warrant investigation. Abort, interruption,
-running or unsupported result codes are inconclusive. An older success never
-clears a later failure. The program issues no test or configuration commands.
+NVMe and SCSI use result codes directly. Zero is success. NVMe 5–7,
+[SCSI 4–7](https://github.com/smartmontools/smartmontools/blob/main/src/scsiprint.cpp#L1033-L1049)
+and ATA 4–8 on the latest attempt warrant investigation. SCSI reserves code 8.
+Aborted, interrupted, running or unsupported results are inconclusive.
+An older success never clears a later failure. The program issues no test or
+configuration commands.
