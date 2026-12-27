@@ -39,6 +39,12 @@ defines JSON output, device types, SAT translation, normalized attribute
 thresholds and the exit mask. The collector combines process and JSON exit
 bits so an embedded failure survives a wrapper. It never uses shell expansion.
 
+Offline input uses the same decoder and assessment. Only the recorded
+`smartctl.exit_status` mask and messages are available. Failures recorded in
+the capture remain findings on that disk. An unreadable or malformed file
+is an input error (exit 4). Offline analysis has no way to retrieve missing
+logs, including the optional ATA Device Statistics page.
+
 | Mask | Application treatment |
 | --- | --- |
 | 1, 2 | Invocation or access failure. Preserve useful JSON and report incomplete coverage. |

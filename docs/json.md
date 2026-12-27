@@ -8,6 +8,11 @@ devices are inspected, `scan_error` reports the interruption and `devices`
 contains only the attempted devices. Consumers should check the process exit
 code and then examine all devices.
 
+`--from-file` accepts a raw, single-device smartctl capture. Combine it with
+`--json` to produce the same schema offline. The `device` field uses the
+recorded device name or `offline` when absent. Input errors exit 4 with a
+message on stderr. A saved smarthealth report cannot serve as raw input.
+
 A typical empty scan response is
 
 ```json

@@ -2,7 +2,8 @@
 
 Read a Linux disk health report in one command. **smarthealth** collects
 structured data from smartctl, explains the measurements and suggests what
-to check next. It works over SSH and exits after one report.
+to check next. It works over SSH or from a saved capture and exits after
+one report.
 
 A disk can pass the manufacturer's SMART check and still have trouble reading
 data. This example uses a simulated failing HDD.
@@ -111,6 +112,31 @@ Color is automatic on interactive terminals. Set `NO_COLOR` or pass
 serial numbers, WWNs and raw smartctl payloads. Paths and models remain
 visible. Review reports before posting them publicly.
 
+## Analyze a saved capture
+
+Save the JSON from one device on the source machine. Raw captures can include
+serial numbers and other identifiers, so keep the file private.
+
+```sh
+sudo smartctl -a -j /dev/sda > disk.json
+```
+
+On the same machine or another host, read the file or pass it on stdin.
+Offline analysis needs only the smarthealth binary and access to the input.
+It never runs smartctl, scans disks or opens a device named in the capture.
+
+```sh
+smarthealth --from-file disk.json
+smarthealth --from-file disk.json --summary
+smarthealth --from-file - --fahrenheit < disk.json
+smarthealth --from-file disk.json --json > report.json
+```
+
+Use one raw smartctl JSON object. Scan listings and reports already produced
+by `smarthealth --json` are rejected. Omit device paths and `-d` in offline
+mode. Missing optional logs stay missing. A partial capture can still show
+actionable findings, even when smartctl recorded a command failure.
+
 ## Shell completion
 
 Debian packages install completion for Bash, Zsh and Fish. Start a new
@@ -175,7 +201,7 @@ predict future reliability. Keep independent backups.
 | 1 | Warning |
 | 2 | Critical |
 | 3 | Incomplete, inaccessible, unknown or empty scan |
-| 4 | Invalid arguments, output failure or application error |
+| 4 | Invalid arguments, unreadable or invalid capture, output failure or application error |
 
 For multiple disks, critical takes precedence over warning, then incomplete,
 then good. Inspect every device in [JSON](docs/json.md) to catch simultaneous

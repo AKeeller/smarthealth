@@ -12,9 +12,10 @@ end
 complete -c smarthealth -f
 complete -c smarthealth -n 'test (count (commandline -opc)) -eq 1' -a completion -d 'Print a completion script'
 complete -c smarthealth -n 'test (count (commandline -opc)) -eq 2; and __fish_seen_subcommand_from completion' -a 'bash zsh fish'
-complete -c smarthealth -n 'not __fish_seen_subcommand_from completion -h --help -v --version; and string match -q "/dev/*" -- (commandline -ct)' -F
-complete -c smarthealth -n 'not __fish_seen_subcommand_from completion -h --help -v --version' -a /dev/
-complete -c smarthealth -n __smarthealth_options -s d -l device-type -x -a 'auto ata sat scsi nvme sntasmedia sntjmicron sntrealtek' -d 'Override device type'
+complete -c smarthealth -n 'not __fish_seen_subcommand_from completion -h --help -v --version; and not __fish_seen_argument -l from-file; and string match -q "/dev/*" -- (commandline -ct)' -F
+complete -c smarthealth -n 'not __fish_seen_subcommand_from completion -h --help -v --version; and not __fish_seen_argument -l from-file' -a /dev/
+complete -c smarthealth -n '__smarthealth_options; and not __fish_seen_argument -s d -l device-type' -l from-file -r -F -a '-' -d 'Analyze saved JSON offline'
+complete -c smarthealth -n '__smarthealth_options; and not __fish_seen_argument -l from-file' -s d -l device-type -x -a 'auto ata sat scsi nvme sntasmedia sntjmicron sntrealtek' -d 'Override device type'
 complete -c smarthealth -n __smarthealth_options -l timeout -x -a '5s 10s 30s 1m 2m' -d 'Set per-command timeout'
 complete -c smarthealth -n '__smarthealth_options; and not __fish_seen_argument -s a -s w -l all -l warnings-only -l json' -s s -l summary -d 'Show compact overview'
 complete -c smarthealth -n '__smarthealth_options; and not __fish_seen_argument -s s -l summary' -s w -l warnings-only -d 'Show problematic attributes'

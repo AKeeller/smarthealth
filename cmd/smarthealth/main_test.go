@@ -27,6 +27,9 @@ func TestProcess(t *testing.T) {
 		t.Helper()
 		t.Setenv("SMARTHEALTH_TEST_FLAG", flag)
 		cmd := exec.Command(exe, "-test.run=^TestProcess$")
+		if flag == "--from-file=-" {
+			cmd.Stdin = strings.NewReader(`{"smart_status":{"passed":false}}`)
+		}
 		out, err := cmd.CombinedOutput()
 		if cmd.ProcessState == nil || cmd.ProcessState.ExitCode() != want || strings.Contains(string(out), "\033") {
 			t.Fatalf("%v %s", err, out)
@@ -35,6 +38,9 @@ func TestProcess(t *testing.T) {
 	}
 	if !strings.Contains(string(run("--json", 3)), "smartmontools") {
 		t.Fatal("missing install hint")
+	}
+	if !strings.Contains(string(run("--from-file=-", 2)), "CRITICAL") {
+		t.Fatal("did not assess stdin without smartctl")
 	}
 	script := `#!/bin/sh
 case "$*" in

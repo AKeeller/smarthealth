@@ -16,11 +16,13 @@ import (
 )
 
 const usage = `Usage: smarthealth [options] [/dev/device ...]
+       smarthealth --from-file FILE [options]
        smarthealth completion {bash|zsh|fish}
 
 Use completion to print a shell script.
-Read SMART data once. With no paths, discover devices using smartctl.
+Read SMART data once. With no input, discover devices using smartctl.
 
+      --from-file FILE    Analyze saved smartctl JSON offline (- for stdin)
   -d, --device-type TYPE  Override smartctl type for explicit devices
   -s, --summary           One compact overview
   -w, --warnings-only     Only problematic attributes
@@ -35,6 +37,7 @@ Read SMART data once. With no paths, discover devices using smartctl.
 
 type App struct {
 	Terminal               render.Terminal
+	In                     io.Reader
 	Err                    io.Writer
 	Client                 smartctl.Client
 	Version, Commit, Built string
@@ -62,7 +65,7 @@ func (a App) Run(ctx context.Context, args []string) int {
 	flags := flag.NewFlagSet("smarthealth", flag.ContinueOnError)
 	flags.SetOutput(a.Err)
 	flags.Usage = func() { fmt.Fprint(a.Err, usage) }
-	var kind string
+	var kind, fromFile string
 	var machine, noColor, help, version bool
 	for key, target := range map[string]*bool{
 		"s": &t.Summary, "summary": &t.Summary,
@@ -74,6 +77,7 @@ func (a App) Run(ctx context.Context, args []string) int {
 	} {
 		flags.BoolVar(target, key, false, "")
 	}
+	flags.Func("from-file", "", captureFlag(&fromFile))
 	flags.StringVar(&kind, "d", "", "")
 	flags.StringVar(&kind, "device-type", "", "")
 	flags.DurationVar(&a.Client.Timeout, "timeout", 30*time.Second, "")
@@ -88,11 +92,27 @@ func (a App) Run(ctx context.Context, args []string) int {
 		_, err := fmt.Fprintf(t.Out, "smarthealth %s (commit %s, built %s)\n", a.Version, a.Commit, a.Built)
 		return a.outputStatus(0, err)
 	}
+	if fromFile != "" && (flags.NArg() != 0 || kind != "") {
+		fmt.Fprintln(a.Err, "Use --from-file without device paths or -d/--device-type.")
+		return 4
+	}
 	if a.Client.Timeout <= 0 || kind != "" && flags.NArg() == 0 || t.Summary && (machine || t.Warnings || t.All) {
 		fmt.Fprintln(a.Err, "Use a positive timeout, supply paths with -d, and use --summary separately from output filters or JSON.")
 		return 4
 	}
 	t.Color = t.Color && !noColor
+	if fromFile != "" {
+		saved, err := a.readCapture(ctx, fromFile)
+		if err != nil {
+			if ctx.Err() != nil {
+				return a.report(t, machine, []health.Report{}, ctx.Err())
+			}
+			fmt.Fprintln(a.Err, "--from-file:", render.Sanitize(err.Error()))
+			return 4
+		}
+		r := health.Analyze(saved, health.DefaultPolicy())
+		return a.report(t, machine, []health.Report{r}, nil)
+	}
 	// ATA Device Statistics only supply informational host I/O totals.
 	a.Client.SkipATAStatistics = t.Summary || t.Warnings
 	var devices []smartctl.Device
@@ -107,15 +127,23 @@ func (a App) Run(ctx context.Context, args []string) int {
 	if len(devices) == 0 {
 		devices, scanErr = a.Client.Scan(ctx)
 	}
-	out := output{Schema: 1, Version: a.Version, Devices: make([]health.Report, 0, len(devices))}
-	code := 0
-	rank := [...]int{0, 2, 3, 1}
+	reports := make([]health.Report, 0, len(devices))
 	for i, d := range devices {
 		if err := ctx.Err(); err != nil {
 			scanErr = errors.Join(scanErr, fmt.Errorf("inspected %d of %d devices: %w", i, len(devices), err))
 			break
 		}
-		r := health.Analyze(a.Client.Read(ctx, d), health.DefaultPolicy())
+		reports = append(reports, health.Analyze(a.Client.Read(ctx, d), health.DefaultPolicy()))
+	}
+	return a.report(t, machine, reports, scanErr)
+}
+
+func (a App) report(t render.Terminal, machine bool, reports []health.Report, scanErr error) int {
+	out := output{Schema: 1, Version: a.Version, Devices: reports}
+	code := 0
+	rank := [...]int{0, 2, 3, 1}
+	for i := range reports {
+		r := &reports[i]
 		if rank[r.Code()] > rank[code] {
 			code = r.Code()
 		}
@@ -129,9 +157,8 @@ func (a App) Run(ctx context.Context, args []string) int {
 			r.Attributes = filtered
 		}
 		if t.Summary && r.Diagnostics != health.Complete {
-			fmt.Fprintf(a.Err, "%s has incomplete diagnostics; run without --summary for details.\n", render.Sanitize(d.Path))
+			fmt.Fprintf(a.Err, "%s has incomplete diagnostics; run without --summary for details.\n", render.Sanitize(r.Device))
 		}
-		out.Devices = append(out.Devices, r)
 	}
 	if scanErr != nil {
 		out.ScanError = scanErr.Error()
