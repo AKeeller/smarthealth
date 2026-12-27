@@ -2,6 +2,7 @@
 package render
 
 import (
+	"bufio"
 	"fmt"
 	"io"
 	"smarthealth/internal/health"
@@ -135,7 +136,10 @@ func metrics(r health.Report) (capacity, temp, wear string) {
 	}
 	return
 }
-func (t Terminal) Print(reports []health.Report) {
+func (t Terminal) Print(reports []health.Report) error {
+	// Buffer the many short lines. Flush also reports earlier write failures.
+	out := bufio.NewWriter(t.Out)
+	t.Out = out
 	if t.Width <= 0 {
 		t.Width = 100
 	}
@@ -235,4 +239,5 @@ func (t Terminal) Print(reports []health.Report) {
 			}
 		}
 	}
+	return out.Flush()
 }

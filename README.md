@@ -169,7 +169,7 @@ predict future reliability. Keep independent backups.
 | 1 | Warning |
 | 2 | Critical |
 | 3 | Incomplete, inaccessible, unknown or empty scan |
-| 4 | Invalid arguments or application error |
+| 4 | Invalid arguments, output failure or application error |
 
 For multiple disks, critical takes precedence over warning, then incomplete,
 then good. Inspect every device in [JSON](docs/json.md) to catch simultaneous

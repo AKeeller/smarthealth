@@ -44,6 +44,14 @@ type output struct {
 	ScanError string          `json:"scan_error,omitempty"`
 }
 
+func (a App) outputStatus(code int, err error) int {
+	if err != nil {
+		fmt.Fprintln(a.Err, err)
+		return 4
+	}
+	return code
+}
+
 func (a App) Run(ctx context.Context, args []string) int {
 	if len(args) > 0 && args[0] == "completion" {
 		return a.completion(args[1:])
@@ -64,12 +72,12 @@ func (a App) Run(ctx context.Context, args []string) int {
 		return 4
 	}
 	if help {
-		fmt.Fprint(t.Out, usage)
-		return 0
+		_, err := fmt.Fprint(t.Out, usage)
+		return a.outputStatus(0, err)
 	}
 	if version {
-		fmt.Fprintf(t.Out, "smarthealth %s (commit %s, built %s)\n", a.Version, a.Commit, a.Built)
-		return 0
+		_, err := fmt.Fprintf(t.Out, "smarthealth %s (commit %s, built %s)\n", a.Version, a.Commit, a.Built)
+		return a.outputStatus(0, err)
 	}
 	if a.Client.Timeout <= 0 || kind != "" && flags.NArg() == 0 || t.Summary && (machine || t.Warnings || t.All) {
 		fmt.Fprintln(a.Err, "Use a positive timeout, supply paths with -d, and use --summary separately from output filters or JSON.")
@@ -125,12 +133,7 @@ func (a App) Run(ctx context.Context, args []string) int {
 	if machine {
 		enc := json.NewEncoder(t.Out)
 		enc.SetIndent("", "  ")
-		if err := enc.Encode(out); err != nil {
-			fmt.Fprintln(a.Err, err)
-			return 4
-		}
-	} else {
-		t.Print(out.Devices)
+		return a.outputStatus(code, enc.Encode(out))
 	}
-	return code
+	return a.outputStatus(code, t.Print(out.Devices))
 }

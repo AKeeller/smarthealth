@@ -17,8 +17,8 @@ func (a App) completion(args []string) int {
 	var file string
 	switch args[0] {
 	case "-h", "--help":
-		fmt.Fprintln(a.Terminal.Out, synopsis)
-		return 0
+		_, err := fmt.Fprintln(a.Terminal.Out, synopsis)
+		return a.outputStatus(0, err)
 	case "bash":
 		file = "smarthealth.bash"
 	case "zsh":
@@ -33,9 +33,5 @@ func (a App) completion(args []string) int {
 	if err == nil {
 		_, err = a.Terminal.Out.Write(script)
 	}
-	if err != nil {
-		fmt.Fprintln(a.Err, err)
-		return 4
-	}
-	return 0
+	return a.outputStatus(0, err)
 }

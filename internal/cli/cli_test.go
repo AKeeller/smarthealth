@@ -3,11 +3,34 @@ package cli
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"os"
 	"smarthealth/internal/smartctl"
 	"strings"
 	"testing"
 )
+
+type failedOutput struct{}
+
+func (failedOutput) Write([]byte) (int, error) { return 0, io.ErrClosedPipe }
+
+func TestOutputFailure(t *testing.T) {
+	raw, err := os.ReadFile("../../testdata/fixtures/nvme.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range []string{"/dev/a", "--summary /dev/a", "--json /dev/a", "--version", "--help", "completion --help", "completion bash"} {
+		t.Run(args, func(t *testing.T) {
+			var stderr strings.Builder
+			app := App{Err: &stderr}
+			app.Terminal.Out = failedOutput{}
+			app.Client.Run = func(context.Context, ...string) ([]byte, int, error) { return raw, 0, nil }
+			if code := app.Run(t.Context(), strings.Fields(args)); code != 4 || strings.Count(stderr.String(), io.ErrClosedPipe.Error()) != 1 {
+				t.Fatalf("exit %d, stderr %q", code, stderr.String())
+			}
+		})
+	}
+}
 
 func TestApp(t *testing.T) {
 	var buf strings.Builder

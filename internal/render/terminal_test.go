@@ -9,23 +9,54 @@ import (
 	"testing"
 )
 
+func fixtureReport(t testing.TB, name string) health.Report {
+	t.Helper()
+	b, err := os.ReadFile("../../testdata/fixtures/" + name + ".json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	o, err := smartctl.Decode(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return health.Analyze(smartctl.Result{Data: o, Device: smartctl.Device{Path: "/dev/sda"}}, health.DefaultPolicy())
+}
+
+type writeCounter int
+
+func (c *writeCounter) Write(p []byte) (int, error) {
+	*c += 1
+	return len(p), nil
+}
+
+func BenchmarkTerminal(b *testing.B) {
+	reports := []health.Report{fixtureReport(b, "nvme")}
+	for _, width := range []int{40, 80} {
+		b.Run(fmt.Sprint(width), func(b *testing.B) {
+			var calls writeCounter
+			term := Terminal{Out: &calls, Width: width}
+			b.ReportAllocs()
+			for b.Loop() {
+				if err := term.Print(reports); err != nil {
+					b.Fatal(err)
+				}
+			}
+			b.ReportMetric(float64(calls)/float64(b.N), "writes/op")
+		})
+	}
+}
+
 func TestTerminal(t *testing.T) {
 	for _, name := range []string{"nvme", "failing"} {
-		b, err := os.ReadFile("../../testdata/fixtures/" + name + ".json")
-		if err != nil {
-			t.Fatal(err)
-		}
-		o, err := smartctl.Decode(b)
-		if err != nil {
-			t.Fatal(err)
-		}
-		r := health.Analyze(smartctl.Result{Data: o, Device: smartctl.Device{Path: "/dev/sda"}}, health.DefaultPolicy())
+		r := fixtureReport(t, name)
 		var buf strings.Builder
 		for _, width := range []int{8, 24, 40, 71, 72, 80, 100, 120} {
 			for _, summary := range []bool{false, true} {
 				buf.Reset()
 				term := Terminal{Out: &buf, Width: width, Summary: summary}
-				term.Print([]health.Report{r})
+				if err := term.Print([]health.Report{r}); err != nil {
+					t.Fatal(err)
+				}
 				got := buf.String()
 				for _, line := range strings.Split(got, "\n") {
 					if len([]rune(line)) > width || strings.Contains(line, "\033") {
@@ -46,7 +77,9 @@ func TestTerminal(t *testing.T) {
 				}
 				buf.Reset()
 				term.Color = true
-				term.Print([]health.Report{r})
+				if err := term.Print([]health.Report{r}); err != nil {
+					t.Fatal(err)
+				}
 				if !strings.Contains(buf.String(), "\033[") {
 					t.Fatal("missing colors")
 				}
