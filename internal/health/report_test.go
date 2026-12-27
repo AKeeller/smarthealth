@@ -5,9 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"smarthealth/internal/smartctl"
 	"strings"
 	"testing"
+
+	"smarthealth/internal/smartctl"
 )
 
 func TestWear(t *testing.T) {
@@ -25,7 +26,7 @@ func TestWear(t *testing.T) {
 	}
 }
 
-func fixture(t *testing.T, name string) smartctl.Object {
+func fixture(t testing.TB, name string) smartctl.Object {
 	t.Helper()
 	b, err := os.ReadFile("../../testdata/fixtures/" + name + ".json")
 	if err != nil {
@@ -37,6 +38,36 @@ func fixture(t *testing.T, name string) smartctl.Object {
 	}
 	return o
 }
+
+func BenchmarkAnalyze(b *testing.B) {
+	for _, name := range []string{"hdd", "nvme", "sas", "usb-sata"} {
+		b.Run(name, func(b *testing.B) {
+			in := smartctl.Result{Data: fixture(b, name)}
+			policy := DefaultPolicy()
+			b.ReportAllocs()
+			for b.Loop() {
+				Analyze(in, policy)
+			}
+		})
+	}
+}
+
+func TestLogProtocolFallback(t *testing.T) {
+	for name, protocol := range map[string]string{"hdd": "ATA", "nvme": "NVMe", "sas": "SCSI"} {
+		o := fixture(t, name)
+		delete(o.Child("device"), "protocol")
+		r := Analyze(smartctl.Result{Data: o}, DefaultPolicy())
+		if r.Protocol != protocol || r.Code() != 0 {
+			t.Errorf("%s: %+v", name, r)
+		}
+	}
+	o := fixture(t, "hdd")
+	o["nvme_smart_health_information_log"] = map[string]any{}
+	if r := Analyze(smartctl.Result{Data: o}, DefaultPolicy()); r.Protocol != "ATA" || r.Code() != 0 {
+		t.Fatal("ignored explicit protocol", r)
+	}
+}
+
 func TestNVMe(t *testing.T) {
 	o := fixture(t, "nvme")
 	r := Report{Health: Good}

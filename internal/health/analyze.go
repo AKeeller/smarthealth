@@ -4,17 +4,40 @@ import (
 	"cmp"
 	"fmt"
 	"slices"
-	"smarthealth/internal/smartctl"
 	"strings"
+
+	"smarthealth/internal/smartctl"
 )
+
+// Identify the available log and estimate how many findings it will produce.
+func coreLog(o smartctl.Object) (protocol string, fields int) {
+	switch {
+	case o["nvme_smart_health_information_log"] != nil:
+		return "NVMe", len(o.Child("nvme_smart_health_information_log"))
+	case o["ata_smart_attributes"] != nil:
+		table, _ := o.Child("ata_smart_attributes")["table"].([]any)
+		return "ATA", len(table)
+	case o["scsi_error_counter_log"] != nil:
+		return "SCSI", len(o.Child("scsi_error_counter_log"))
+	}
+	return "", 0
+}
 
 func Analyze(in smartctl.Result, p Policy) Report {
 	o := in.Data
 	dev := o.Child("device")
+	logProtocol, fields := coreLog(o)
 	r := Report{
-		Device: in.Device.Path, DeviceType: cmp.Or(in.Device.Type, dev.Text("type")),
-		Protocol: dev.Text("protocol"), Model: cmp.Or(o.Text("model_name"), o.Text("scsi_model_name"), o.Text("scsi_product")),
-		Exit: in.Exit, Health: Good, Diagnostics: Complete, Recommendations: []string{}}
+		Device:     in.Device.Path,
+		DeviceType: cmp.Or(in.Device.Type, dev.Text("type")),
+		Protocol:   cmp.Or(dev.Text("protocol"), logProtocol),
+		Model:      cmp.Or(o.Text("model_name"), o.Text("scsi_model_name"), o.Text("scsi_product")),
+		Exit:       in.Exit, Health: Good, Diagnostics: Complete, Recommendations: []string{},
+	}
+	if fields > 0 {
+		// Allow for status, temperature, hours, power cycles and error history.
+		r.Attributes = make([]Attribute, 0, fields+5)
+	}
 	if n, ok := o.Child("user_capacity").Int("bytes"); ok && n > 0 {
 		r.Capacity = &n
 	}
@@ -38,20 +61,9 @@ func Analyze(in smartctl.Result, p Policy) Report {
 		r.missing("smart_status", "SMART health", "No manufacturer assessment")
 	}
 	r.flags()
-	if r.Protocol == "" {
-		switch {
-		case o["nvme_smart_health_information_log"] != nil:
-			r.Protocol = "NVMe"
-		case o["ata_smart_attributes"] != nil:
-			r.Protocol = "ATA"
-		case o["scsi_error_counter_log"] != nil:
-			r.Protocol = "SCSI"
-		}
-	}
 	// A failed command may still return individual measurements. Suppress
 	// missing-field noise on access failures, but assess any evidence we got.
-	hasLog := o["nvme_smart_health_information_log"] != nil || o["ata_smart_attributes"] != nil || o["scsi_error_counter_log"] != nil
-	expectCore := hasLog || (o != nil && !disabled && (in.Err == nil || r.Passed != nil))
+	expectCore := logProtocol != "" || (o != nil && !disabled && (in.Err == nil || r.Passed != nil))
 	if expectCore || o["temperature"] != nil {
 		r.thermal(o, p)
 	}

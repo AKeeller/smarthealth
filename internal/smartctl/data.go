@@ -26,7 +26,10 @@ func (o Object) Child(key string) Object {
 }
 func (o Object) Rows(key string) []Object {
 	a, _ := o[key].([]any)
-	var out []Object
+	if len(a) == 0 {
+		return nil
+	}
+	out := make([]Object, 0, len(a))
 	for _, item := range a {
 		if v, ok := item.(map[string]any); ok {
 			out = append(out, v)
