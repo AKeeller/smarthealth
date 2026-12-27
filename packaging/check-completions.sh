@@ -32,6 +32,9 @@ _smarthealth
 COMP_WORDS=(smarthealth --markdown --js)
 _smarthealth
 [[ ${#COMPREPLY[@]} == 0 ]]
+COMP_WORDS=(smarthealth --markdown --red)
+_smarthealth
+[[ ${COMPREPLY[*]} == --redact ]]
 COMP_WORDS=(smarthealth --fahrenheit --ce)
 _smarthealth
 [[ ${#COMPREPLY[@]} == 0 ]]
@@ -62,6 +65,7 @@ fish -c 'complete -C "smarthealth --summary --ce" | string match -q -- "--celsiu
 fish -c 'complete -C "smarthealth --summary --mar" | string match -q -- "--markdown*"'
 fish -c 'not complete -C "smarthealth --json --mar" | string match -q -- "--markdown*"'
 fish -c 'not complete -C "smarthealth --markdown --js" | string match -q -- "--json*"'
+fish -c 'complete -C "smarthealth --json --red" | string match -q -- "--redact*"'
 fish -c 'not complete -C "smarthealth --fahrenheit --ce" | string match -q -- "--celsius*"'
 fish -c 'not complete -C "smarthealth --celsius --fa" | string match -q -- "--fahrenheit*"'
 fish -c 'complete -C "smarthealth --from-file - --si" | string match -q -- "--since*"'

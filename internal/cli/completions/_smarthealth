@@ -19,6 +19,7 @@ _arguments -S -A '-*' \
     '(-s --summary -a --all)'{-a,--all}'[Include supplementary attributes]' \
     '(-s --summary --json --markdown)--json[Output JSON]' \
     '(--json --markdown)--markdown[Output a Markdown report or summary table]' \
+    '--redact[Hide device paths and model names]' \
     '(--celsius --fahrenheit)--celsius[Use Celsius for text reports]' \
     '(--celsius --fahrenheit)--fahrenheit[Use Fahrenheit for text reports]' \
     '--no-color[Disable terminal colors]' \

@@ -33,6 +33,7 @@ complete -c smarthealth -n '__smarthealth_options; and not __fish_seen_argument 
 complete -c smarthealth -n '__smarthealth_options; and not __fish_seen_argument -s s -l summary' -s a -l all -d 'Include supplementary attributes'
 complete -c smarthealth -n '__smarthealth_options; and not __fish_seen_argument -s s -l summary -l json -l markdown' -l json -d 'Output JSON'
 complete -c smarthealth -n '__smarthealth_options; and not __fish_seen_argument -l json -l markdown' -l markdown -d 'Output a Markdown report or summary table'
+complete -c smarthealth -n __smarthealth_options -l redact -d 'Hide device paths and model names'
 complete -c smarthealth -n '__smarthealth_options; and not __fish_seen_argument -l celsius -l fahrenheit' -l celsius -d 'Use Celsius for text reports'
 complete -c smarthealth -n '__smarthealth_options; and not __fish_seen_argument -l celsius -l fahrenheit' -l fahrenheit -d 'Use Fahrenheit for text reports'
 complete -c smarthealth -n __smarthealth_options -l no-color -d 'Disable terminal colors'

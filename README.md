@@ -122,8 +122,8 @@ are omitted.
 
 Color is automatic on interactive terminals. Set `NO_COLOR` or pass
 `--no-color` to disable it. Redirected output is plain text. Reports exclude
-serial numbers, WWNs and raw smartctl payloads. Paths and models remain
-visible. Review reports before posting them publicly.
+serial numbers, WWNs and raw smartctl payloads. Paths and models are visible
+by default.
 
 ## Markdown reports
 
@@ -133,7 +133,8 @@ failing disk.
 
 ```sh
 sudo smarthealth --markdown --summary > overview.md
-smarthealth --from-file disk.json --markdown --warnings-only > findings.md
+smarthealth --from-file disk.json --markdown --redact > report.md
+smarthealth --from-file disk.json --markdown --redact --warnings-only > findings.md
 ```
 
 The overview table shows health and diagnostic coverage for each disk.
@@ -141,6 +142,22 @@ Omit `--summary` for findings, SSD statistics and recommendations. Use
 `--all` for supplementary attributes. Markdown follows the text temperature
 settings and ignores terminal colors and width. Choose one output format
 per run, either `--markdown` or `--json`.
+
+## Sharing a report
+
+Add `--redact` to a terminal, Markdown or JSON report to hide device paths
+and model names. Each run labels disks in report order (`Disk 1`, `Disk 2`,
+and so on). These labels can change between scans. Redaction happens after
+the assessment, so device-specific checks and `--since` still work.
+
+```sh
+sudo smarthealth --summary --redact
+smarthealth --from-file disk.json --redact --json > report.json
+```
+
+Review the result before posting it. Capacity, protocol, usage counters,
+vendor-specific findings and other measurements may still identify a drive.
+The original capture stays unchanged and can contain private identifiers.
 
 ## Analyze a saved capture
 

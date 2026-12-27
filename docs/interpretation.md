@@ -14,6 +14,11 @@ unchanged as ADVISORY. JSON represents these findings with
 `status: WARNING` and `advisory: true`. If discovery is incomplete, the
 Markdown report includes the scan error even when some disks were read.
 
+Redaction applies to the finished report before formatting and summary
+diagnostics. Drive identification, model-specific rules and matching for
+daily writes use the original data. Numbered labels last for one report.
+Redaction does not modify the source capture. Keep that file private.
+
 ## Coverage
 
 COMPLETE means the core checks below were possible. Optional logs and counters

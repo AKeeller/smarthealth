@@ -64,6 +64,14 @@ the text report. Terminal width and colors are ignored.
 Cannot be combined with
 .BR \-\-json .
 .TP
+.B \-\-redact
+Use numbered labels such as Disk 1 in place of device paths and hide
+model names in terminal, Markdown and JSON reports.
+Labels follow report order and can change between runs.
+Redaction leaves the assessment and source captures unchanged.
+Check the output before sharing it. Capacity, protocol, counters and
+vendor-specific findings remain visible when reported.
+.TP
 .B \-\-celsius
 Use degrees Celsius for temperatures and limits in text reports.
 .TP

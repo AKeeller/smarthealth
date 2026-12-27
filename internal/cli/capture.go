@@ -20,7 +20,7 @@ func captureFlag(path *string) func(string) error {
 	}
 }
 
-func (a App) readCaptures(ctx context.Context, fromFile, since string) (current, previous smartctl.Result, err error) {
+func (a App) readCaptures(ctx context.Context, fromFile, since string, redact bool) (current, previous smartctl.Result, err error) {
 	inputs := [...]struct {
 		flag, path string
 		dst        *smartctl.Result
@@ -38,6 +38,10 @@ func (a App) readCaptures(ctx context.Context, fromFile, since string) (current,
 		}
 		*file.dst, err = a.readCapture(ctx, file.path)
 		if err != nil {
+			var pathErr *os.PathError
+			if redact && errors.As(err, &pathErr) {
+				err = pathErr.Err
+			}
 			return current, previous, fmt.Errorf("%s: %w", file.flag, err)
 		}
 	}

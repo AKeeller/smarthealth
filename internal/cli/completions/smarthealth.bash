@@ -46,7 +46,7 @@ _smarthealth() {
                 -d|--device-type) choices=$types ;;
                 --timeout) choices=$times ;;
                 *)
-                    choices='--timeout --no-color -h --help -v --version'
+                    choices='--timeout --no-color --redact -h --help -v --version'
                     if (( ! unit )); then choices+=' --celsius --fahrenheit'; fi
                     if (( ! offline && ! typed )); then choices+=' --from-file'; fi
                     if (( ! offline )); then choices+=' -d --device-type /dev/'; fi

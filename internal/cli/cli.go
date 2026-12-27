@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -33,6 +34,7 @@ Text defaults to °F for US locales and °C elsewhere. JSON always uses °C.
   -a, --all               Include supplementary and vendor attributes
       --json              Versioned JSON with all measured attributes
       --markdown          GitHub Markdown report or summary table
+      --redact            Replace device paths with labels and hide models
       --celsius           Force °C for text reports
       --fahrenheit        Force °F for text reports
       --no-color          Disable terminal colors
@@ -48,9 +50,10 @@ type App struct {
 	Client                 smartctl.Client
 	Version, Commit, Built string
 }
+
 type reportOptions struct {
 	render.Terminal
-	json, markdown bool
+	json, markdown, redact bool
 }
 
 type output struct {
@@ -93,8 +96,11 @@ func (a App) Run(ctx context.Context, args []string) int {
 	}
 	t := reportOptions{Terminal: a.Terminal}
 	flags := flag.NewFlagSet("smarthealth", flag.ContinueOnError)
-	flags.SetOutput(a.Err)
-	flags.Usage = func() { fmt.Fprint(a.Err, usage) }
+	// The flag package includes rejected values (possibly filenames) in
+	// its diagnostics. Wait until we know whether to publish those values.
+	var parseErr strings.Builder
+	flags.SetOutput(&parseErr)
+	flags.Usage = func() { fmt.Fprint(&parseErr, usage) }
 	var kind, fromFile, since string
 	var noColor, help, version, kindSet bool
 	var celsius, fahrenheit bool
@@ -102,7 +108,8 @@ func (a App) Run(ctx context.Context, args []string) int {
 		"s": &t.Summary, "summary": &t.Summary,
 		"w": &t.Warnings, "warnings-only": &t.Warnings,
 		"a": &t.All, "all": &t.All,
-		"json": &t.json, "markdown": &t.markdown, "no-color": &noColor,
+		"json": &t.json, "markdown": &t.markdown,
+		"redact": &t.redact, "no-color": &noColor,
 		"celsius": &celsius, "fahrenheit": &fahrenheit,
 		"version": &version, "v": &version,
 		"help": &help, "h": &help,
@@ -119,6 +126,11 @@ func (a App) Run(ctx context.Context, args []string) int {
 	flags.Func("device-type", "", setKind)
 	flags.DurationVar(&a.Client.Timeout, "timeout", 30*time.Second, "")
 	if flags.Parse(args) != nil {
+		if t.redact || slices.Contains(args, "--redact") {
+			fmt.Fprintln(a.Err, "Invalid arguments. Run smarthealth --help for usage.")
+		} else {
+			fmt.Fprint(a.Err, parseErr.String())
+		}
 		return 4
 	}
 	if help {
@@ -163,7 +175,7 @@ func (a App) Run(ctx context.Context, args []string) int {
 		}
 		devices = append(devices, smartctl.Device{Path: path, Type: kind})
 	}
-	saved, previous, err := a.readCaptures(ctx, fromFile, since)
+	saved, previous, err := a.readCaptures(ctx, fromFile, since, t.redact)
 	if err != nil {
 		if ctx.Err() != nil {
 			return a.report(t, []health.Report{}, ctx.Err())
@@ -203,10 +215,16 @@ func (a App) Run(ctx context.Context, args []string) int {
 
 func (a App) report(t reportOptions, reports []health.Report, scanErr error) int {
 	out := output{Schema: 1, Version: a.Version, Devices: reports}
+	if scanErr != nil {
+		out.ScanError = scanErr.Error()
+	}
+	if t.redact {
+		out.redact()
+	}
 	code := 0
 	rank := [...]int{0, 2, 3, 1}
-	for i := range reports {
-		r := &reports[i]
+	for i := range out.Devices {
+		r := &out.Devices[i]
 		if rank[r.Code()] > rank[code] {
 			code = r.Code()
 		}
@@ -224,12 +242,11 @@ func (a App) report(t reportOptions, reports []health.Report, scanErr error) int
 		}
 	}
 	if scanErr != nil {
-		out.ScanError = scanErr.Error()
 		if code == 0 {
 			code = 3
 		}
 		if !t.json {
-			fmt.Fprintln(a.Err, scanErr)
+			fmt.Fprintln(a.Err, out.ScanError)
 		}
 	}
 	if t.json {

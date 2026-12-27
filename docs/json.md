@@ -13,6 +13,12 @@ code and then examine all devices.
 recorded device name or `offline` when absent. Input errors exit 4 with a
 message on stderr. A saved smarthealth report cannot serve as raw input.
 
+With `--redact`, the `device` field contains a per-report label such as
+`Disk 1` and the optional `model` field is omitted. Labels follow report
+order and cannot be used to match devices between runs. Diagnostic text
+that repeats a path or model can be replaced with `(redacted)`. The schema
+version, health assessment, units and numeric measurements stay the same.
+
 A typical empty scan response is
 
 ```json
