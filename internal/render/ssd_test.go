@@ -2,6 +2,7 @@ package render
 
 import (
 	"fmt"
+	"math"
 	"strings"
 	"testing"
 
@@ -47,6 +48,50 @@ func TestSSDStatistics(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestHostCommandCounts(t *testing.T) {
+	r := fixtureReport(t, "nvme")
+	for _, tc := range []struct {
+		width                 int
+		reads, writes         uint64
+		wantReads, wantWrites string
+	}{
+		{72, 1_391_514_712, 1_653_483_304, "1,391,514,712", "1,653,483,304"},
+		{72, 10_000_000_000, 100_000_000_000, "10,000,000,000", "100,000,000,000"},
+		{80, 999_999_999_999, 1_000_000_000_000, "999,999,999,999", "1,000,000,000,000"},
+		{120, 1_391_514_712, math.MaxUint64, "1,391,514,712", "18,446,744,073,709,551,615"},
+	} {
+		for i, a := range r.Attributes {
+			switch a.ID {
+			case "host_reads":
+				r.Attributes[i].Value = tc.reads
+			case "host_writes":
+				r.Attributes[i].Value = tc.writes
+			}
+		}
+		var out strings.Builder
+		term := Terminal{Out: &out, Width: tc.width, All: true}
+		if err := term.Print([]health.Report{r}); err != nil {
+			t.Fatal(err)
+		}
+		got := out.String()
+		var reads, writes string
+		for line := range strings.SplitSeq(got, "\n") {
+			if len([]rune(line)) > tc.width {
+				t.Fatalf("width %d exceeded by %q", tc.width, line)
+			}
+			if strings.HasPrefix(line, "Host read commands") {
+				reads = line
+			}
+			if strings.HasPrefix(line, "Host write commands") {
+				writes = line
+			}
+		}
+		if !strings.Contains(reads, tc.wantReads) || !strings.Contains(writes, tc.wantWrites) {
+			t.Errorf("expected intact counts at width %d\n%s\n%s", tc.width, reads, writes)
+		}
 	}
 }
 

@@ -227,8 +227,9 @@ func (t Terminal) Print(reports []health.Report) error {
 			continue
 		}
 		fmt.Fprintln(t.Out)
-		w := []int{22, 12, 8, t.Width - 48}
+		var w []int
 		if !compact {
+			w = t.attributeWidths(&r)
 			t.row(w, "ATTRIBUTE", "VALUE", "STATUS", "INTERPRETATION")
 		}
 		count := t.attributeRows(&r, w, false)
@@ -249,10 +250,31 @@ func (t Terminal) Print(reports []health.Report) error {
 	return out.Flush()
 }
 
+func (t Terminal) visible(a health.Attribute) bool {
+	return a.Problem() || !t.Warnings && (!a.Detail || t.All)
+}
+
+// Both sections share a layout. Give long values unused name padding first,
+// then borrow from the interpretation without splitting its heading.
+func (t Terminal) attributeWidths(r *health.Report) []int {
+	const name, value, status, gaps = 22, 12, 8, 3 * 2
+	longestName, longestValue := len("SSD STATISTICS"), value
+	for _, a := range r.Attributes {
+		if t.visible(a) {
+			longestName = max(longestName, utf8.RuneCountInString(a.Name))
+			longestValue = max(longestValue, utf8.RuneCountInString(t.value(a)))
+		}
+	}
+	spare := min(max(0, name-longestName), longestValue-value)
+	available := t.Width - (name - spare) - status - gaps
+	valueWidth := min(longestValue, available-len("INTERPRETATION"))
+	return []int{name - spare, valueWidth, status, available - valueWidth}
+}
+
 // Text and Markdown use the same filters and group SSD statistics separately.
 // Warnings-only keeps all problems in one list.
 func (t Terminal) showAttribute(r *health.Report, a health.Attribute, statistics bool) bool {
-	if !a.Problem() && (t.Warnings || a.Detail && !t.All) {
+	if !t.visible(a) {
 		return false
 	}
 	inStats := r.SSD && !t.Warnings && (a.Category == "endurance" || a.Category == "usage" ||
