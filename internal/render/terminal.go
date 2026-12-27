@@ -260,25 +260,47 @@ type attributeTable struct {
 }
 
 // Both sections share a layout. Give long values unused name padding first,
-// then borrow from the interpretation without splitting its heading.
+// then borrow from the interpretation. Leave room for short explanations
+// such as "Lifetime write commands".
 func (t Terminal) layoutAttributes(r *health.Report) attributeTable {
-	const name, value, status, gaps = 22, 12, 8, 3 * 2
+	const defaultName, defaultValue, status, gaps = 22, 12, 8, 3 * 2
+	const minInterpretation = 23
 	values := make([]string, len(r.Attributes))
-	longestName, longestValue := len("SSD STATISTICS"), value
+	longestName := len("SSD STATISTICS")
 	for i, a := range r.Attributes {
 		if t.visible(a) {
 			values[i] = t.value(a)
 			longestName = max(longestName, utf8.RuneCountInString(a.Name))
-			longestValue = max(longestValue, utf8.RuneCountInString(values[i]))
 		}
 	}
-	spare := min(max(0, name-longestName), longestValue-value)
-	available := t.Width - (name - spare) - status - gaps
-	valueWidth := min(longestValue, available-len("INTERPRETATION"))
+	// A value too wide for all four columns gets its own line. It should
+	// not squeeze the interpretation on every other row.
+	available := t.Width - status - gaps
+	nameWidth := min(defaultName, longestName)
+	maxValue := available - nameWidth - minInterpretation
+	valueWidth := defaultValue
+	for _, s := range values {
+		if n := utf8.RuneCountInString(s); n <= maxValue {
+			valueWidth = max(valueWidth, n)
+		}
+	}
+	nameWidth = max(nameWidth, defaultName+defaultValue-valueWidth)
 	return attributeTable{
-		widths: []int{name - spare, valueWidth, status, available - valueWidth},
+		widths: []int{nameWidth, valueWidth, status, available - nameWidth - valueWidth},
 		values: values,
 	}
+}
+
+func (t Terminal) attributeRow(widths []int, name, value, status, msg string) {
+	if n := utf8.RuneCountInString(value); n > widths[1] {
+		// Let the value span the remaining columns and keep its status
+		// and interpretation aligned beneath their usual headings.
+		w := min(widths[0], max(utf8.RuneCountInString(name), t.Width-2-n))
+		t.row([]int{w, t.Width - w - 2}, name, value)
+		t.row(widths, "", "", status, msg)
+		return
+	}
+	t.row(widths, name, value, status, msg)
 }
 
 // Text and Markdown use the same filters and group SSD statistics separately.
@@ -329,14 +351,17 @@ func (t Terminal) attributeRows(r *health.Report, table attributeTable, statisti
 		count++
 		msg := t.interpretation(r, a)
 		if !compact {
-			t.row(table.widths, a.Name, table.values[i], a.Status, msg)
+			t.attributeRow(table.widths, a.Name, table.values[i], a.Status, msg)
 		} else {
 			val := t.value(a)
-			if t.Width >= 24 {
-				t.row([]int{t.Width - 10, 8}, a.Name+" · "+val, a.Status)
-			} else {
+			if t.Width < 24 {
 				t.line(a.Name + " " + val)
 				t.line(a.Status)
+			} else if utf8.RuneCountInString(val) > t.Width-10 {
+				t.row([]int{t.Width - 10, 8}, a.Name, a.Status)
+				t.line(val)
+			} else {
+				t.row([]int{t.Width - 10, 8}, a.Name+" · "+val, a.Status)
 			}
 			t.line(msg)
 			fmt.Fprintln(t.Out)
