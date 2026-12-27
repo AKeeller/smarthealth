@@ -30,6 +30,7 @@ func (r *Report) criticalBits(n int64) {
 }
 
 func (r *Report) nvme(o smartctl.Object, p Policy) bool {
+	r.SSD = true
 	log := o.Child("nvme_smart_health_information_log")
 	mask, ok := log.Int("critical_warning")
 	if ok && (mask < 0 || mask > 255) {

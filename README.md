@@ -107,6 +107,12 @@ and limits rounded to the nearest whole degree Fahrenheit. This works with
 `--summary`, `--warnings-only` and `--all`. JSON always uses Celsius.
 Raw vendor values in `--all` stay unchanged.
 
+Detailed NVMe and SATA SSD reports group wear, lifetime host I/O and
+power-on time under **SSD STATISTICS** when available. Use `--all` to see
+individual NVMe temperature sensors. The composite temperature determines
+thermal status. Unverified vendor units stay labeled, and missing totals
+are omitted.
+
 Color is automatic on interactive terminals. Set `NO_COLOR` or pass
 `--no-color` to disable it. Redirected output is plain text. Reports exclude
 serial numbers, WWNs and raw smartctl payloads. Paths and models remain

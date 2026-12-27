@@ -220,40 +220,9 @@ func (t Terminal) Print(reports []health.Report) error {
 		if !compact {
 			t.row(w, "ATTRIBUTE", "VALUE", "STATUS", "INTERPRETATION")
 		}
-		count := 0
-		for _, a := range r.Attributes {
-			if !a.Problem() && (t.Warnings || a.Detail && !t.All) {
-				continue
-			}
-			count++
-			val := t.value(a)
-			msg := a.Interpretation
-			if t.Fahrenheit && a.ID == "temperature" && r.Temperature != nil {
-				msg = r.ThermalLimit.Describe(t.temperature(r.ThermalLimit.Celsius))
-			}
-			if a.Unit == "h" {
-				n, _ := strconv.ParseFloat(fmt.Sprint(a.Value), 64)
-				switch {
-				case n >= 8766:
-					msg = fmt.Sprintf("%.1f years of operation", n/8766)
-				case n >= 24:
-					msg = fmt.Sprintf("%.1f days of operation", n/24)
-				default:
-					msg = "Lifetime operation"
-				}
-			}
-			if !compact {
-				t.row(w, a.Name, val, a.Status, msg)
-			} else {
-				if t.Width >= 24 {
-					t.row([]int{t.Width - 10, 8}, a.Name+" · "+val, a.Status)
-				} else {
-					t.line(a.Name + " " + val)
-					t.line(a.Status)
-				}
-				t.line(msg)
-				fmt.Fprintln(t.Out)
-			}
+		count := t.attributeRows(&r, w, false)
+		if r.SSD && !t.Warnings {
+			count += t.attributeRows(&r, w, true)
 		}
 		if count == 0 {
 			t.line("No matching findings.")
@@ -267,4 +236,63 @@ func (t Terminal) Print(reports []health.Report) error {
 		}
 	}
 	return out.Flush()
+}
+
+func ssdStatistic(a health.Attribute) bool {
+	return a.Category == "endurance" || a.Category == "usage" ||
+		a.ID == "power_cycles" || strings.HasPrefix(a.ID, "temperature_sensor_")
+}
+
+// Two passes group SSD statistics without copying or reordering the findings
+// in the report. Warnings-only keeps all problems in one list.
+func (t Terminal) attributeRows(r *health.Report, widths []int, statistics bool) int {
+	compact := t.Width < 72
+	count := 0
+	for _, a := range r.Attributes {
+		if !a.Problem() && (t.Warnings || a.Detail && !t.All) {
+			continue
+		}
+		if r.SSD && !t.Warnings && ssdStatistic(a) != statistics {
+			continue
+		}
+		if statistics && count == 0 {
+			if compact {
+				t.line("SSD STATISTICS")
+				fmt.Fprintln(t.Out)
+			} else {
+				fmt.Fprintln(t.Out)
+				t.row(widths, "SSD STATISTICS", "VALUE", "STATUS", "INTERPRETATION")
+			}
+		}
+		count++
+		val := t.value(a)
+		msg := a.Interpretation
+		if t.Fahrenheit && a.ID == "temperature" && r.Temperature != nil {
+			msg = r.ThermalLimit.Describe(t.temperature(r.ThermalLimit.Celsius))
+		}
+		if a.Unit == "h" {
+			n, _ := strconv.ParseFloat(fmt.Sprint(a.Value), 64)
+			switch {
+			case n >= 8766:
+				msg = fmt.Sprintf("%.1f years of operation", n/8766)
+			case n >= 24:
+				msg = fmt.Sprintf("%.1f days of operation", n/24)
+			default:
+				msg = "Lifetime operation"
+			}
+		}
+		if !compact {
+			t.row(widths, a.Name, val, a.Status, msg)
+		} else {
+			if t.Width >= 24 {
+				t.row([]int{t.Width - 10, 8}, a.Name+" · "+val, a.Status)
+			} else {
+				t.line(a.Name + " " + val)
+				t.line(a.Status)
+			}
+			t.line(msg)
+			fmt.Fprintln(t.Out)
+		}
+	}
+	return count
 }

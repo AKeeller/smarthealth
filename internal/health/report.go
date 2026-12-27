@@ -72,6 +72,7 @@ type Report struct {
 	Attributes      []Attribute `json:"attributes"`
 	Recommendations []string    `json:"recommendations"`
 
+	SSD          bool         `json:"-"`
 	ThermalLimit ThermalLimit `json:"-"`
 }
 

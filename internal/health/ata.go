@@ -52,6 +52,7 @@ func ataBytes(o smartctl.Object, size, offset int64) (int64, bool) {
 func (r *Report) ata(o smartctl.Object, p Policy) bool {
 	rpm, known := o.Int("rotation_rate")
 	hdd, ssd := known && rpm > 0, known && rpm == 0
+	r.SSD = ssd
 	var reallocated, pending, offline bool
 	sectorSize, _ := o.Int("logical_block_size")
 	read, hasRead := ataBytes(o, sectorSize, 0x28)
