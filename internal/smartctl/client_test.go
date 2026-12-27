@@ -3,10 +3,32 @@ package smartctl
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 )
+
+func TestReadCombinesProcessAndJSONExitBits(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("PATH", dir)
+	// A wrapper reports an access failure while forwarding a failing SMART
+	// assessment. Keep the assessment and both bits without echoing raw messages.
+	const script = `#!/bin/sh
+echo '{"smartctl":{"exit_status":8,"messages":[{"string":"Private device: Permission denied"}]},"smart_status":{"passed":false}}'
+exit 2
+`
+	if err := os.WriteFile(filepath.Join(dir, "smartctl"), []byte(script), 0755); err != nil {
+		t.Fatal(err)
+	}
+	c := Client{Timeout: time.Second, Run: Execute}
+	r := c.Read(t.Context(), Device{Path: "/dev/a"})
+	if r.Exit != 10 || r.Data.Child("smart_status")["passed"] != false ||
+		r.Err == nil || !strings.Contains(r.Err.Error(), "permission denied") || strings.Contains(r.Err.Error(), "Private") {
+		t.Fatal(r)
+	}
+}
 
 func TestScanRead(t *testing.T) {
 	c := Client{Timeout: time.Second, Run: func(_ context.Context, a ...string) ([]byte, int, error) {
