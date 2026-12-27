@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -94,21 +95,18 @@ func (a App) Run(ctx context.Context, args []string) int {
 		}
 		devices = append(devices, smartctl.Device{Path: path, Type: kind})
 	}
-	out := output{Schema: 1, Version: a.Version, Devices: []health.Report{}}
-	code := 0
+	var scanErr error
 	if len(devices) == 0 {
-		var err error
-		devices, err = a.Client.Scan(ctx)
-		if err != nil {
-			out.ScanError = err.Error()
-			code = 3
-			if !machine {
-				fmt.Fprintln(a.Err, err)
-			}
-		}
+		devices, scanErr = a.Client.Scan(ctx)
 	}
+	out := output{Schema: 1, Version: a.Version, Devices: make([]health.Report, 0, len(devices))}
+	code := 0
 	rank := [...]int{0, 2, 3, 1}
-	for _, d := range devices {
+	for i, d := range devices {
+		if err := ctx.Err(); err != nil {
+			scanErr = errors.Join(scanErr, fmt.Errorf("inspected %d of %d devices: %w", i, len(devices), err))
+			break
+		}
 		r := health.Analyze(a.Client.Read(ctx, d), health.DefaultPolicy())
 		if rank[r.Code()] > rank[code] {
 			code = r.Code()
@@ -126,8 +124,14 @@ func (a App) Run(ctx context.Context, args []string) int {
 			fmt.Fprintf(a.Err, "%s has incomplete diagnostics; run without --summary for details.\n", d.Path)
 		}
 		out.Devices = append(out.Devices, r)
-		if ctx.Err() != nil {
-			break
+	}
+	if scanErr != nil {
+		out.ScanError = scanErr.Error()
+		if code == 0 {
+			code = 3
+		}
+		if !machine {
+			fmt.Fprintln(a.Err, scanErr)
 		}
 	}
 	if machine {

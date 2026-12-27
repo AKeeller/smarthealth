@@ -119,3 +119,36 @@ func TestATAStatisticsByOutputMode(t *testing.T) {
 		})
 	}
 }
+
+func TestCanceledBetweenDevices(t *testing.T) {
+	raw, err := os.ReadFile("../../testdata/fixtures/870-qvo.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for status, want := range map[int]int{0: 3, 8: 2} {
+		ctx, cancel := context.WithCancel(t.Context())
+		var out, stderr strings.Builder
+		app := App{Err: &stderr}
+		app.Terminal.Out = &out
+		app.Client.Run = func(_ context.Context, args ...string) ([]byte, int, error) {
+			if args[len(args)-1] != "/dev/a" {
+				t.Fatal("started another device after cancellation", args)
+			}
+			if args[0] == "-l" {
+				cancel()
+				return nil, 0, ctx.Err()
+			}
+			return raw, status, nil
+		}
+		code := app.Run(ctx, []string{"--json", "/dev/a", "/dev/b"})
+		cancel()
+		var got output
+		if err := json.Unmarshal([]byte(out.String()), &got); err != nil {
+			t.Fatal(err)
+		}
+		if code != want || stderr.Len() != 0 || !strings.Contains(got.ScanError, "canceled") ||
+			len(got.Devices) != 1 || got.Devices[0].Diagnostics != "COMPLETE" {
+			t.Fatalf("exit %d, scan error %q, devices %+v", code, got.ScanError, got.Devices)
+		}
+	}
+}
