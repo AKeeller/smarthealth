@@ -162,17 +162,18 @@ local policy. They do not extrapolate fleet statistics to an individual drive.
 
 The health grade always uses the current capture. For an optional write
 rate, both snapshots must describe SSDs with matching protocol, model and
-serial number or a matching complete ATA WWN. Conflicting identifiers or
-reported capacities prevent comparison. Paths can change. Matching uses the
-original [ATA](https://github.com/smartmontools/smartmontools/blob/main/src/ataprint.cpp)
+serial number or a matching complete ATA WWN. A masked serial alone cannot
+establish identity. Conflicting identifiers or reported capacities prevent
+comparison. Paths can change. Matching uses the original
+[ATA](https://github.com/smartmontools/smartmontools/blob/main/src/ataprint.cpp)
 or [NVMe](https://github.com/smartmontools/smartmontools/blob/main/src/nvmeprint.cpp)
 identifiers in memory. Reports omit serial numbers and WWNs.
 
 NVMe counters must have the same SMART log namespace scope. When both logs
-omit the namespace ID, reject known multi-namespace controllers or conflicting
-namespace information. ATA requires the same logical sector size and the same
-counter source in both captures. A switch between Device Statistics and a
-model-specific LBA counter can introduce a discontinuity.
+omit the namespace ID, reject known multi-namespace controllers and malformed
+or conflicting namespace information. ATA requires the same logical sector
+size and the same counter source in both captures. A switch between Device
+Statistics and a model-specific LBA counter can introduce a discontinuity.
 
 Subtract the two verified lifetime byte counts before scaling. Multiply by
 86,400 and divide by the positive difference in the two

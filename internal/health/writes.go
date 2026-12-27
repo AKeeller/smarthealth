@@ -93,11 +93,12 @@ func sameDrive(a, b smartctl.Object) bool {
 	if s != other {
 		return false
 	}
-	switch strings.Trim(strings.ToLower(s), "<>[]() ") {
+	serial := strings.Trim(strings.ToLower(s), "<>[](){} ")
+	switch serial {
 	case "", "unknown", "none", "n/a", "not available", "redacted", "removed", "masked", "hidden":
 		return false
 	}
-	return strings.Trim(s, "0xXfF*- ") != ""
+	return strings.Trim(serial, "0xf*- ") != ""
 }
 
 func sameNamespace(a, b smartctl.Object) bool {
@@ -110,18 +111,28 @@ func sameNamespace(a, b smartctl.Object) bool {
 		other, found := previous.Int("nsid")
 		return ok && found && id == other && (id == -1 || id > 0 && id < (1<<32)-1)
 	}
-	// Older captures may omit the scope. Reject multiple namespaces and
-	// check that any recorded namespace information agrees.
-	n, _ := a.Int("nvme_number_of_namespaces")
-	m, _ := b.Int("nvme_number_of_namespaces")
-	x, y := a.Rows("nvme_namespaces"), b.Rows("nvme_namespaces")
-	if n > 1 || m > 1 || len(x) != len(y) || len(x) > 1 {
-		return false
+	id, ok := legacyNamespace(a)
+	other, found := legacyNamespace(b)
+	return ok && found && id == other
+}
+
+// Older logs omit nsid. Zero means no namespace was specified. An explicit
+// list must identify exactly one namespace, with no skipped invalid entries.
+func legacyNamespace(o smartctl.Object) (int64, bool) {
+	if _, present := o["nvme_number_of_namespaces"]; present {
+		if count, ok := o.Int("nvme_number_of_namespaces"); !ok || count != 1 {
+			return 0, false
+		}
 	}
-	if len(x) == 0 {
-		return true
+	raw, present := o["nvme_namespaces"]
+	if !present {
+		return 0, true
 	}
-	id, ok := x[0].Int("id")
-	other, found := y[0].Int("id")
-	return ok && found && id == other && id > 0 && id < (1<<32)-1
+	entries, _ := raw.([]any)
+	if len(entries) != 1 {
+		return 0, false
+	}
+	fields, _ := entries[0].(map[string]any)
+	id, ok := smartctl.Object(fields).Int("id")
+	return id, ok && id > 0 && id < (1<<32)-1
 }

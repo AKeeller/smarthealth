@@ -38,8 +38,8 @@ A typical empty scan response is
 | recommendations | Array of human-readable actions |
 
 Each finding has an id, name, category, value, status and interpretation.
-A unit may be present (bytes, min, h, °C, %, mask). Value may be an integer,
-boolean, string or null. Use an arbitrary precision JSON decoder for large
+A unit may be present (bytes, bytes/day, min, h, °C, %, mask). Value may be
+an integer, boolean, string or null. Use an arbitrary precision JSON decoder for large
 counters. Status also allows INFO. An optional `advisory: true` marks a
 warning that does not change overall health. Use protocol and id together.
 ATA IDs alone cannot determine semantics across models. Presentation text may

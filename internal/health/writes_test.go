@@ -100,6 +100,7 @@ func TestDailyWritesRequireComparableCaptures(t *testing.T) {
 		{"different serial", func(a, b smartctl.Object) { a["serial_number"] = "SYNTHETIC-02" }},
 		{"redacted", func(a, b smartctl.Object) { a["serial_number"], b["serial_number"] = "REDACTED", "REDACTED" }},
 		{"placeholder", func(a, b smartctl.Object) { a["serial_number"], b["serial_number"] = "00000", "00000" }},
+		{"masked serial", func(a, b smartctl.Object) { a["serial_number"], b["serial_number"] = "[XXXX]", "[XXXX]" }},
 		{"conflicting WWN", func(a, b smartctl.Object) {
 			a["wwn"] = map[string]any{"naa": json.Number("5"), "oui": json.Number("1"), "id": json.Number("2")}
 			b["wwn"] = map[string]any{"naa": json.Number("5"), "oui": json.Number("1"), "id": json.Number("3")}
@@ -143,6 +144,7 @@ func TestWriteNamespaceScope(t *testing.T) {
 	const broadcast = `{"nvme_smart_health_information_log":{"nsid":-1}}`
 	const first = `{"nvme_smart_health_information_log":{"nsid":1}}`
 	const legacy = `{"nvme_namespaces":[{"id":1}]}`
+	const noScope = `{"device":{"protocol":"NVMe"}}`
 	for _, tc := range []struct {
 		a, b string
 		same bool
@@ -155,6 +157,11 @@ func TestWriteNamespaceScope(t *testing.T) {
 		{legacy, `{"nvme_namespaces":[{"id":2}]}`, false},
 		{legacy, `{"nvme_namespaces":[{"id":1},{"id":2}]}`, false},
 		{legacy, `{"nvme_number_of_namespaces":2}`, false},
+		{legacy, `{"nvme_namespaces":[{"id":1},null]}`, false},
+		{`{"nvme_namespaces":[null]}`, noScope, false},
+		{`{"nvme_number_of_namespaces":"2"}`, noScope, false},
+		{`{"nvme_number_of_namespaces":0}`, noScope, false},
+		{`{"nvme_number_of_namespaces":1}`, noScope, true},
 	} {
 		a, err := smartctl.Decode([]byte(tc.a))
 		if err != nil {
