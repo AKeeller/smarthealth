@@ -150,6 +150,23 @@ func TestFahrenheitRounding(t *testing.T) {
 	}
 }
 
+func TestFahrenheitPreservesRawATATemperature(t *testing.T) {
+	// ATA 194 in this capture packs current, minimum and maximum readings.
+	reports := []health.Report{fixtureReport(t, "crc")}
+	var buf strings.Builder
+	term := Terminal{Out: &buf, Width: 40, All: true, Fahrenheit: true}
+	for _, want := range []string{"79°F", "26°C"} {
+		buf.Reset()
+		if err := term.Print(reports); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(buf.String(), want) || !strings.Contains(buf.String(), "176,094,511,130") {
+			t.Fatal(buf.String())
+		}
+		term.Fahrenheit = false
+	}
+}
+
 func TestShortLifetimes(t *testing.T) {
 	for hours, expected := range map[int]string{0: "Lifetime operation", 225: "9.4 days", 17532: "2.0 years"} {
 		var b strings.Builder

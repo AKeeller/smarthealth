@@ -104,6 +104,7 @@ or changes drive settings. Reading a disk may wake it.
 Text reports use Celsius by default. Add `--fahrenheit` to show temperatures
 and limits rounded to the nearest whole degree Fahrenheit. This works with
 `--summary`, `--warnings-only` and `--all`. JSON always uses Celsius.
+Raw vendor values in `--all` stay unchanged.
 
 Color is automatic on interactive terminals. Set `NO_COLOR` or pass
 `--no-color` to disable it. Redirected output is plain text. Reports exclude

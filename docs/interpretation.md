@@ -102,6 +102,9 @@ text reports convert both to the nearest whole degree Fahrenheit after
 assessment. For example, 37°C displays as 99°F and a 70°C limit as 158°F.
 The health grade, exit code and JSON report stay the same.
 
+`--all` preserves raw ATA values because even an attribute named
+`Temperature_Celsius` can pack several readings into a single integer.
+
 ## SATA HDDs and SSDs
 
 SATA uses ATA commands, including through many SAT bridges. We match both ID
