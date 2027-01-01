@@ -1,6 +1,8 @@
 name: CI
 on:
   push:
+    # Tag releases already call this workflow before publishing.
+    branches: ['**']
   pull_request:
   workflow_call:
 
