@@ -22,15 +22,22 @@ jobs:
           check-latest: true
       - run: make check
       - run: go test -race ./...
-      - run: make packages
-      - name: Smoke test Debian install, upgrade and removal
+      - name: Test Debian install, upgrade and removal with synthetic versions
+        env:
+          INITIAL_VERSION: '0.0.1'
+          UPGRADE_VERSION: '0.0.2'
         run: |
+          check_installed() {
+            test "$(dpkg-query -W -f='${Version}' smarthealth)" = "$1"
+            test "$(smarthealth --version | cut -d' ' -f2)" = "$1"
+          }
+          make packages VERSION="$INITIAL_VERSION"
           sudo apt-get update
-          sudo apt-get install -y bash-completion fish zsh ./dist/smarthealth_0.1.0_amd64.deb
-          smarthealth --version | grep -F '0.1.0'
-          make packages VERSION=0.1.1
-          sudo dpkg -i dist/smarthealth_0.1.1_amd64.deb
-          test "$(dpkg-query -W -f='${Version}' smarthealth)" = 0.1.1
+          sudo apt-get install -y bash-completion fish zsh "./dist/smarthealth_${INITIAL_VERSION}_amd64.deb"
+          check_installed "$INITIAL_VERSION"
+          make packages VERSION="$UPGRADE_VERSION"
+          sudo dpkg -i "dist/smarthealth_${UPGRADE_VERSION}_amd64.deb"
+          check_installed "$UPGRADE_VERSION"
           bash packaging/check-completions.sh
           sudo dpkg --remove smarthealth
           test ! -e /usr/share/bash-completion/completions/smarthealth
