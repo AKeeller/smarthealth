@@ -19,9 +19,22 @@ policy document and update the man page for CLI changes.
 
 ## Releases
 
-Build locally with `make packages VERSION=0.1.0` and inspect the packages.
-On a clean, reviewed commit, maintainers can create and push a signed version
-tag such as `git tag -s v0.1.0 -m v0.1.0` and `git push origin v0.1.0`.
-Use vMAJOR.MINOR.PATCH with decimal components. The release workflow runs CI
-before publishing the four Debian packages, four standalone archives, SHA-256
-manifest and generated notes. A tag push publishes publicly on a public repo.
+Choose an unused version with three decimal components (`MAJOR.MINOR.PATCH`).
+Set `version` to that number without the leading `v` and build locally.
+
+```sh
+make packages VERSION="${version:?Set version to the new release number}"
+```
+
+Inspect the packages in `dist/`. On a clean, reviewed commit, sign the tag
+and push it to publish the release.
+
+```sh
+tag="v${version:?Set version to the new release number}"
+git tag -s "$tag" -m "$tag" && git push origin "$tag"
+```
+
+The release workflow runs CI before publishing the four Debian packages,
+four standalone archives, SHA-256 manifest and generated notes on GitHub
+Releases. Publication to [the APT repository](https://github.com/AKeeller/apt)
+requires a separate manifest update and signing approval.

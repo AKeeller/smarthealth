@@ -29,21 +29,33 @@ Recommendations
 
 ## Install on Linux
 
-Open **Releases** in this GitHub repository. Download the package matching
-your system and the same release's `checksums.txt`. From the download directory,
-verify the checksum and check that your file is listed as OK. These examples
-use version 0.1.0. Substitute the version you downloaded.
+### Debian and Debian-based distributions
+
+To receive updates through APT, follow the
+[repository setup instructions](https://apt.amoruso.dev/#setup) once.
+Then install smarthealth from the configured repository.
 
 ```sh
-sha256sum --ignore-missing -c checksums.txt
-sudo apt install ./smarthealth_0.1.0_amd64.deb
+sudo apt update
+sudo apt install smarthealth
 smarthealth --version
-sudo smarthealth
 ```
 
-APT installs smartmontools automatically. With smartmontools already installed,
-`sudo dpkg -i smarthealth_0.1.0_amd64.deb` also works. Install a newer package
-the same way. Remove it with `sudo apt remove smarthealth`.
+APT installs smartmontools automatically. Run `sudo smarthealth` to check
+your disks. Future versions arrive through normal APT upgrades. To remove
+the package, run `sudo apt remove smarthealth`.
+
+**Raspberry Pi users** should check the OS architecture with
+`dpkg --print-architecture`. A 64-bit OS uses `arm64`. A 32-bit OS needs
+`armhf` and an ARMv7 or newer CPU. Check `uname -m` on 32-bit systems.
+ARMv6 devices such as the original Pi Zero are unsupported.
+
+### Manual downloads
+
+To install a specific release or use a standalone binary, download the
+matching file and its release's `checksums.txt` from
+[GitHub Releases](https://github.com/AKeeller/smarthealth/releases).
+Choose the architecture of your Linux userspace.
 
 | Linux userspace | Debian and archive suffix | Go target |
 | --- | --- | --- |
@@ -52,28 +64,28 @@ the same way. Remove it with `sudo apt remove smarthealth`.
 | ARMv7 hard float | armhf | arm, GOARM=7 |
 | 32-bit x86 | i386 | 386 |
 
-### Raspberry Pi
+In the download directory, run `sha256sum --ignore-missing -c checksums.txt`.
+Confirm that the file you selected is listed as OK before continuing.
+Set `version` to the downloaded version without the leading `v`.
 
-Run `dpkg --print-architecture` on the Pi. Use the OS architecture even when
-the CPU supports both modes. On a Pi with a 32-bit OS, check `uname -m` too.
-ARMv6 devices such as the original Pi Zero are unsupported.
+#### Local Debian package
 
 ```sh
-# Raspberry Pi OS 32-bit on ARMv7 or newer
-sudo apt install ./smarthealth_0.1.0_armhf.deb
-
-# Raspberry Pi OS 64-bit
-sudo apt install ./smarthealth_0.1.0_arm64.deb
+version=0.2.2
+sudo apt install "./smarthealth_${version}_$(dpkg --print-architecture).deb"
 ```
 
-### Other distributions
+Repeat with the newer file to upgrade a manual installation. If smartmontools
+is already installed, you can also use `sudo dpkg -i` with the package path.
+
+#### Standalone binary
 
 Install smartmontools with the system package manager. Use a recent 7.x
-version with JSON support, especially for USB bridges. Download and verify
-the matching standalone archive as above. For example, on ARM64:
+version with JSON support, especially for USB bridges. For example, on ARM64:
 
 ```sh
-tar xzf smarthealth_0.1.0_linux_arm64.tar.gz
+version=0.2.2
+tar xzf "smarthealth_${version}_linux_arm64.tar.gz"
 sudo install -m755 smarthealth /usr/local/bin/smarthealth
 sudo install -Dm644 man/smarthealth.1 /usr/local/share/man/man1/smarthealth.1
 ```
