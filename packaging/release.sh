@@ -24,7 +24,7 @@ Version: $version
 Section: utils
 Priority: optional
 Architecture: $arch
-Maintainer: Smarthealth contributors <alberto.am@me.com>
+Maintainer: Smarthealth contributors <alberto@amoruso.dev>
 Depends: smartmontools (>= 7.0)
 Description: Read-only SMART disk health reports
  Interpret SMART data for SATA, NVMe and SAS disks in a terminal or JSON.
