@@ -316,10 +316,16 @@ architecture. For example, this builds Linux ARM64:
 make build GOOS=linux GOARCH=arm64
 ```
 
+On a clean release tag such as `v0.2.0`, `make build` reports `0.2.0`.
+Between tags it embeds a version such as `0.2.0-dev.3+abc1234`. Tracked
+changes add a `-dirty` suffix. Without a reachable release tag the version
+is `dev`. Pass `VERSION=...` to override detection.
+
 The output is `./smarthealth` and may not run on the machine that built it if
 that machine has a different OS or architecture.
 
-`make packages VERSION=0.1.0` builds release artifacts for all four supported
+`make packages` requires a clean release tag or an explicit numeric version
+such as `VERSION=0.1.0`. It builds release artifacts for all four supported
 Linux architectures: `amd64`, `arm64`, `armhf` and `i386`. It writes Debian
 packages, standalone `.tar.gz` archives and `checksums.txt` to `dist/`. This
 target does not use `GOOS` or `GOARCH` to select one architecture. It requires
